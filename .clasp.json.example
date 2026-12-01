@@ -1,0 +1,8 @@
+{
+  "scriptId": "COLE_AQUI_O_ID_DO_SCRIPT",
+  "rootDir": "src",
+  "filePushOrder": [
+    "src/00_config.gs",
+    "src/01_util.gs"
+  ]
+}
