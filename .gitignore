@@ -1,0 +1,10 @@
+node_modules/
+.clasp.json
+.clasprc.json
+*.log
+.DS_Store
+Thumbs.db
+~$*
+# nunca versione planilhas ou relatórios com dados reais
+*.xls
+dados-reais/
