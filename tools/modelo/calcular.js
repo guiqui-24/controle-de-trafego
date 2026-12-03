@@ -12,7 +12,7 @@ const hora = (s) => { if (!s) return ''; const [h, m] = s.split(':').map(Number)
 
 const ss = new Planilha();
 ss.criarAba('Controle de Tráfego', [D.cabControle].concat(D.controle.map((l) =>
-  [data(l[0]), l[1], l[2], l[3], l[4], hora(l[5]), hora(l[6]), l[7], l[8], l[9], l[10], '', '', '', '', '', ''])), 4000);
+  [data(l[0]), l[1], l[2], l[3], l[4], hora(l[5]), hora(l[6]), l[7], l[8], l[9], l[10], '', '', '', '', '', '', '', ''])), 4000);
 ss.criarAba('Prod. Individual', [D.cabIndividual], 3000);
 const n = Math.max(...Object.values(D.listas).map((x) => x.length));
 const L = [['Motoristas (ativos)', 'Placas (cavalos)', 'Origem (horto) / opções', 'Ex-motoristas (só histórico)']];
@@ -24,7 +24,7 @@ const g = carregarScript(ss);
 g.sincronizarSemLock_();
 const iso = (d) => (Object.prototype.toString.call(d) === '[object Date]' ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : d);
 const out = {
-  status: ss.getSheetByName('Controle de Tráfego').linhas().map((r) => r[11]),
+  status: ss.getSheetByName('Controle de Tráfego').linhas().map((r) => r[13]),
   individual: ss.getSheetByName('Prod. Individual').linhas().map((r) => [iso(r[0]), r[1], r[2], r[3], r[4], r[5], r[6], r[7]])
 };
 fs.writeFileSync(saida, JSON.stringify(out, null, 1));

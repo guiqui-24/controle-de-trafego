@@ -24,16 +24,16 @@ for (const [nome, cubo] of [['texto do .xls', cuboTexto], ['valores convertidos 
     assert.equal(res.lidas, 5);            // subtotal ignorado
     assert.equal(res.preenchidas, 4);      // 500101..500104 (a 500105 não está no arquivo)
     const l = porGuia['500101'];
-    assert.ok(ehData(l[12]) && ehData(l[13]));
-    assert.equal(hm(l[12]), '10:05');      // início = chegada na balança
-    assert.equal(hm(l[13]), '10:52');      // fim = saída do pátio
-    assert.equal(l[14], 38.77);
-    assert.equal(l[15], 46.37);
-    assert.equal(l[16], 410.5);            // densidade do SGF
-    assert.equal(porGuia['500102'][14], 38.91, 'peso em kg vira toneladas');
-    assert.equal(porGuia['500102'][16], 410.5, 'densidade repetida para as linhas do grupo');
-    assert.equal(porGuia['500103'][13].getDate(), 5, 'descarga que vira a meia-noite');
-    assert.equal(porGuia['500104'][16], 495.2, 'novo grupo, nova densidade');
+    assert.ok(ehData(l[14]) && ehData(l[15]));
+    assert.equal(hm(l[14]), '10:05');      // início = chegada na balança
+    assert.equal(hm(l[15]), '10:52');      // fim = saída do pátio
+    assert.equal(l[16], 38.77);
+    assert.equal(l[17], 46.37);
+    assert.equal(l[18], 410.5);            // densidade do SGF
+    assert.equal(porGuia['500102'][16], 38.91, 'peso em kg vira toneladas');
+    assert.equal(porGuia['500102'][18], 410.5, 'densidade repetida para as linhas do grupo');
+    assert.equal(porGuia['500103'][15].getDate(), 5, 'descarga que vira a meia-noite');
+    assert.equal(porGuia['500104'][18], 495.2, 'novo grupo, nova densidade');
     assert.equal(ss.getSheetByName('Importação SGF').linhas().length, 0, 'aba de importação limpa');
   });
 }
@@ -79,5 +79,5 @@ test('Guia CEM repetida no Controle aparece no Status', () => {
     lanc({ data: '2027-01-04', mot: 'BRUNO COSTA LIMA', viag: '1ª', placa: 'BRA2E19', orig: 'HORTO BOA VISTA', guia: '500.101' })
   ] });
   c.sync();
-  c.ctrl.linhas().forEach((l) => assert.match(l[11], /GUIA CEM REPETIDA/));
+  c.ctrl.linhas().forEach((l) => assert.match(l[13], /GUIA CEM REPETIDA/));
 });

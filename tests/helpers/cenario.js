@@ -3,7 +3,7 @@
 const { Planilha, carregarScript } = require('./planilha-falsa');
 
 const CAB_CTRL = ['Data', 'Motorista', 'Viagem (1ª/2ª)', 'Placa (cavalo)', 'Origem (horto)', 'Início jornada', 'Fim jornada', 'CTe', 'Guia CEM',
-  'Talhão', 'Observação (vai para o MOTIVO)', 'Status (auto)', 'Início descarga (SGF)', 'Fim descarga (SGF)', 'Peso líquido t (SGF)',
+  'Talhão', 'Observação (vai para o MOTIVO)', 'Status da placa (vai para a Frota Parada)', 'Motivo do status', 'Status (auto)', 'Início descarga (SGF)', 'Fim descarga (SGF)', 'Peso líquido t (SGF)',
   'Volume m³ (SGF)', 'Densidade (SGF)'];
 const CAB_IND = ['Data', 'Placa', 'Motorista', 'Pagar (gerente)', 'Horto', 'Motivo', 'Observação (gerente)', 'Status (auto)'];
 const CAB_RESUMO = ['Data', 'Cargas', 'Meta', '% cargas', 'Diferença', 'Notas', 'Horto', 'Peso líq.', 'Média peso', 'Volume',
@@ -19,10 +19,10 @@ const dia = (s) => new Date(s + 'T00:00:00');
 /** 'hh:mm' -> Date de hora (como o Google devolve uma célula só de horário) */
 const hora = (s) => { const [h, m] = s.split(':').map(Number); return new Date(1899, 11, 30, h, m, 0); };
 
-/** Linha do Controle (17 colunas). */
+/** Linha do Controle (19 colunas). */
 function lanc(o) {
   return [dia(o.data), o.mot || '', o.viag || '', o.placa || '', o.orig || '', o.ini ? hora(o.ini) : '', o.fim ? hora(o.fim) : '',
-    o.cte || '', o.guia || '', o.tal || '', o.obs || '', '', '', '', '', '', ''];
+    o.cte || '', o.guia || '', o.tal || '', o.obs || '', '', '', '', '', '', '', '', ''];
 }
 
 function listas() {
@@ -60,7 +60,7 @@ function montar(opcoes = {}) {
   if (opcoes.frota) {
     ss.criarAba('Cavalos x Carretas', [['título'], ['Prefixo', 'Cavalo', 'Tipo', 'Implemento 1', 'Implemento 2', 'Situação do cavalo', 'Disponibilidade']], 60);
   }
-  const g = require('./planilha-falsa').carregarScript(ss, { dist: opcoes.dist });
+  const g = require('./planilha-falsa').carregarScript(ss, { dist: opcoes.dist, outras: opcoes.outras });
   return { ss, g, ui: g.__ui, ctrl: ss.getSheetByName('Controle de Tráfego'), ind: ss.getSheetByName('Prod. Individual'), sync: () => g.sincronizarSemLock_() };
 }
 

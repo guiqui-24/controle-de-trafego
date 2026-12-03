@@ -72,7 +72,7 @@ function lerCuboSgf_(linhas) {
   return { ok: true, porGuia: porGuia, lidas: lidas, semGuia: semGuia, faltandoColunas: Object.keys(C).filter(function (k) { return C[k] < 0; }) };
 }
 
-/** Cruza o cubo com o Controle (sobre matrizes). entradas = A:K, sgfAtual = M:Q. */
+/** Cruza o cubo com o Controle (sobre matrizes). entradas = A:K, sgfAtual = O:S. */
 function cruzarSgf_(entradas, sgfAtual, porGuia) {
   var usadas = {}, preenchidas = 0, naoAchadas = [], placaDif = [], talhaoDif = [], talhoes = [];
   var sgf = sgfAtual.map(function (r, i) {

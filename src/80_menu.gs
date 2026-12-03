@@ -13,7 +13,9 @@ function onOpen() {
     .addItem('Cadastrar origem', 'cadastrarOrigem')
     .addSeparator()
     .addItem('Fechar mês (virada)', 'fecharMes')
-    .addSeparator()
+    .addItem('Mostrar / ocultar meses fechados', 'alternarMesesFechados');
+  adicionarMenuParadas_(m);
+  m.addSeparator()
     .addItem('Recriar listas suspensas', 'recriarListasSuspensas')
     .addItem('Configurar (fazer uma vez)', 'configurar')
     .addItem('Sobre', 'sobre')

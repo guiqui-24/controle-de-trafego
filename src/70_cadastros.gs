@@ -57,6 +57,7 @@ function cadastrarPlaca() {
     lista.filter(function (x) { return x.length === p.length && distancia_(x, p) === 1; }), 'É outra placa mesmo?')) return;
   gravarLista_(LST_COL.PLACA, p);
   log_(ABA.LISTAS, 'B', '', p, 'Placa cadastrada');
+  if (SpreadsheetApp.getActive().getSheetByName(PARADAS.abas.painel)) incluirPlacasNoPainel_(SpreadsheetApp.getActive());
   ui.alert('Placa cadastrada: ' + p);
 }
 

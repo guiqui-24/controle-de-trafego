@@ -2,7 +2,7 @@
 
 Fábricas de celulose usam o SGF (sistema de gestão florestal) para registrar cada carga que chega. Uma carga é identificada pela **Guia CEM**. O relatório *cubo de transporte — Guias de CEM* traz, para cada guia, a hora em que o caminhão chegou na balança, a hora em que saiu do pátio, o peso, o volume e a densidade.
 
-A importação cruza esse relatório com o **Controle de Tráfego** pela Guia CEM e preenche as colunas M:Q.
+A importação cruza esse relatório com o **Controle de Tráfego** pela Guia CEM e preenche as colunas O:S.
 
 ## Como usar
 

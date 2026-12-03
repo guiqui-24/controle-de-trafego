@@ -12,7 +12,7 @@ test('1ª sincronização cria uma linha por motorista por dia e grava o Status'
   assert.equal(m['2027-01-04|ANA PEREIRA SOUZA'].linha[5], 'DUAS VIAGENS');
   assert.equal(m['2027-01-05|DIEGO MARTINS ALVES'].linha[5], 'MANUTENÇÃO DO FREIO');
   assert.equal(m['2027-01-04|CARLOS EDUARDO ROCHA'].linha[4], 'PÁTIO');
-  assert.ok(ctrl.linhas().every((l) => l[11] === 'OK'));
+  assert.ok(ctrl.linhas().every((l) => l[13] === 'OK'));
 });
 
 test('Pagar e Observação nunca são alterados, mesmo ordenando o Controle', () => {

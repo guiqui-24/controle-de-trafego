@@ -15,8 +15,12 @@ function onEdit(e) {
     var c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
     if (r2 < 2) return;
 
+    if (nome === PARADAS.abas.painel) { paradasAoEditar_(e); return; }
+    if (nome === PARADAS.abas.historico) { historicoAoEditar_(e); return; }
+
     if (nome === ABA.CTRL) {
       registrarEdicao_(e, nome);
+      controleAoEditar_(e);   // placa/horário pelo Cadastro e "Status da placa" -> Frota Parada
       if (c2 >= CTRL_COL_STATUS && c1 <= CTRL_COL_STATUS) toast_('A coluna Status é automática e foi recalculada.');
       sincronizar_();
     } else if (nome === ABA.IND) {
@@ -80,7 +84,8 @@ function contexto_(ss) {
 /** Confere se as colunas do Controle estão onde o script espera (evita gravar no lugar errado). */
 function verificarEstrutura_(ctrl) {
   var cab = ctrl.getRange(1, 1, 1, CTRL_NCOLS).getValues()[0].map(normTxt_);
-  var esperado = [[CI.GUIA, 'GUIA CEM'], [CI.TALHAO, 'TALHAO'], [CI.OBS, 'OBSERVACAO'], [CTRL_COL_STATUS - 1, 'STATUS']];
+  var esperado = [[CI.GUIA, 'GUIA CEM'], [CI.TALHAO, 'TALHAO'], [CI.OBS, 'OBSERVACAO'], [CTRL_COL_STATUS_PLACA - 1, 'STATUS DA PLACA'],
+    [CTRL_COL_MOTIVO_STATUS - 1, 'MOTIVO DO STATUS'], [CTRL_COL_STATUS - 1, 'STATUS']];
   var erradas = esperado.filter(function (e) { return (cab[e[0]] || '').indexOf(e[1]) !== 0; });
   if (erradas.length) {
     throw new Error('As colunas do "' + ABA.CTRL + '" não estão no formato esperado (A:K digitação, L Status, M:Q SGF). ' +

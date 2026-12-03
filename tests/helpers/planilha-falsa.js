@@ -42,7 +42,7 @@ class Faixa {
     }
     return this;
   }
-  setValue(v) { return this.setValues([[v]]); }
+  setValue(v) { return this.setValues(Array.from({ length: this.nr }, () => Array(this.nc).fill(v))); }
   clearContent() {
     for (let i = 0; i < this.nr; i++) {
       const linha = this.aba.d[this.r - 1 + i];
@@ -64,6 +64,21 @@ class Faixa {
   }
   setDataValidation(regra) { this.aba.validacoes.push({ r: this.r, c: this.c, nr: this.nr, regra }); return this; }
   setNumberFormat() { return this; }
+  setFormula(f) { this.aba.formulas[`${this.r},${this.c}`] = f; return this.setValue(f); }
+  getDisplayValue() { return String(this.getValue()); }
+  setFontWeight() { return this; }
+  setFontColor() { return this; }
+  setBackground() { return this; }
+  setHorizontalAlignment() { return this; }
+  setWrap() { return this; }
+  setFontFamily() { return this; }
+  setFontSize() { return this; }
+  setVerticalAlignment() { return this; }
+  setBorder() { return this; }
+  merge() { this.aba.mesclas.push(`${this.r},${this.c},${this.nr},${this.nc}`); return this; }
+  breakApart() { return this; }
+  clear() { return this.clearContent(); }
+  applyRowBanding() { const b = { setHeaderRowColor: () => b, setFirstRowColor: () => b, setSecondRowColor: () => b, remove: () => {} }; this.aba.bandas.push(b); return b; }
   copyTo() { return this; }
   protect() { return protecao(); }
   getSheet() { return this.aba; }
@@ -89,11 +104,16 @@ class Aba {
     this.maxRows = Math.max(linhas, this.d.length);
     this.validacoes = [];
     this.oculta = false;
+    this.formulas = {};
+    this.mesclas = [];
+    this.bandas = [];
+    this.regrasCond = [];
   }
   getName() { return this.nome; }
   setName(n) { this.nome = n; return this; }
   getMaxRows() { return this.maxRows; }
   getMaxColumns() { return 40; }
+  getLastRow() { let n = 0; this.d.forEach((r, i) => { if (r && r.some((v) => !vazio(v))) n = i + 1; }); return n; }
   getLastColumn() {
     let m = 0;
     this.d.forEach((r) => { if (r) for (let j = r.length - 1; j >= 0; j--) if (!vazio(r[j])) { m = Math.max(m, j + 1); break; } });
@@ -101,8 +121,8 @@ class Aba {
   }
   getRange(a, b, c, d) {
     if (typeof a === 'string') {
-      const m = a.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
-      const c1 = colNum(m[1]), r1 = Number(m[2]), c2 = colNum(m[3]), r2 = Number(m[4]);
+      const m = a.match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);
+      const c1 = colNum(m[1]), r1 = Number(m[2]), c2 = m[3] ? colNum(m[3]) : c1, r2 = m[4] ? Number(m[4]) : r1;
       return new Faixa(this, r1, c1, r2 - r1 + 1, c2 - c1 + 1);
     }
     return new Faixa(this, a, b, c || 1, d || 1);
@@ -115,6 +135,8 @@ class Aba {
   insertRowsAfter(_pos, n) { this.maxRows += n; return this; }
   insertRowAfter(pos) { this.d.splice(pos, 0, []); this.maxRows++; return this; }
   insertColumnsAfter() { return this; }
+  insertColumnBefore(c) { this.d.forEach((r) => { if (r && r.length >= c - 1) r.splice(c - 1, 0, ''); }); return this; }
+  deleteColumn(c) { this.d.forEach((r) => { if (r) r.splice(c - 1, 1); }); return this; }
   appendRow(r) { this.d.push(r.slice()); this.maxRows = Math.max(this.maxRows, this.d.length); return this; }
   clearContents() { this.d = []; return this; }
   copyTo(planilha) {
@@ -125,9 +147,19 @@ class Aba {
   protect() { return protecao(); }
   getProtections() { return []; }
   hideSheet() { this.oculta = true; return this; }
+  showSheet() { this.oculta = false; return this; }
+  isSheetHidden() { return this.oculta; }
   setTabColor() { return this; }
   setFrozenRows() { return this; }
   setColumnWidth() { return this; }
+  hideColumns() { return this; }
+  setRowHeight() { return this; }
+  setHiddenGridlines() { return this; }
+  setRowHeights() { return this; }
+  getBandings() { return this.bandas.splice(0); }
+  insertRowsBefore(pos, n) { this.d.splice(pos - 1, 0, ...Array.from({ length: n }, () => [])); this.maxRows += n; return this; }
+  getConditionalFormatRules() { return this.regrasCond.slice(); }
+  setConditionalFormatRules(r) { this.regrasCond = r; return this; }
   /** índice (0-based em d) da primeira linha vazia depois do cabeçalho */
   primeiraVazia() { let i = 1; while (this.d[i] && this.d[i].some((v) => !vazio(v))) i++; return i; }
   /** coloca uma linha na primeira linha vazia (como alguém digitando no fim da lista) */
@@ -142,10 +174,15 @@ class Planilha {
   getSheetByName(n) { return this.abas.find((a) => a.nome === n) || null; }
   insertSheet(n) { return this.criarAba(n, [], 1000); }
   getSpreadsheetTimeZone() { return this.tz; }
+  setSpreadsheetTimeZone(tz) { this.tz = tz; }
   toast(msg) { this.avisos.push(msg); }
-  setActiveSheet(a) { this.ativa = a; return a; }
+  setActiveSheet(a) { this.ativa = a; if (a) a.oculta = false; return a; }
+  getActiveSheet() { return this.ativa || this.abas[0]; }
+  getSheets() { return this.abas.slice(); }
+  getActiveRange() { return this.faixaAtiva; }
   moveActiveSheet() {}
   getNumSheets() { return this.abas.length; }
+  setRecalculationInterval(x) { this.recalculo = x; }
 }
 
 /** Interface (alert/prompt) com respostas programadas pelo teste. */
@@ -163,7 +200,8 @@ class InterfaceFalsa {
   }
   createMenu(nome) {
     const ui = this, itens = [];
-    const m = { addItem: (t, f) => { itens.push([t, f]); return m; }, addSeparator: () => m, addToUi: () => { ui.menu = { nome, itens }; } };
+    const m = { itens, addItem: (t, f) => { itens.push([t, f]); return m; }, addSeparator: () => m,
+      addSubMenu: (sub) => { sub.itens.forEach((i) => itens.push(i)); return m; }, addToUi: () => { ui.menu = { nome, itens }; } };
     return m;
   }
 }
@@ -207,7 +245,13 @@ function carregarScript(planilha, opcoes = {}) {
     console,
     SpreadsheetApp: {
       getActive: () => planilha, getUi: () => ui, newDataValidation: construtorValidacao,
-      ProtectionType: { RANGE: 'RANGE', SHEET: 'SHEET' }
+      ProtectionType: { RANGE: 'RANGE', SHEET: 'SHEET' },
+      RecalculationInterval: { ON_CHANGE: 'ON_CHANGE', MINUTE: 'MINUTE', HOUR: 'HOUR' },
+      flush: () => {},
+      openById: (id) => { const p = (opcoes.outras || {})[id]; if (!p) throw new Error('sem acesso'); return p; },
+      newConditionalFormatRule: () => { const r = {}; const b = { whenFormulaSatisfied: (f) => { r.f = f; return b; }, setBackground: () => b, setFontColor: () => b, setRanges: () => b, build: () => r }; return b; },
+      BorderStyle: { SOLID: 'SOLID', SOLID_MEDIUM: 'SOLID_MEDIUM', SOLID_THICK: 'SOLID_THICK' },
+      BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }
     },
     Utilities: { formatDate: formatarData },
     LockService: { getDocumentLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
