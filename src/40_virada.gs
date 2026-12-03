@@ -84,8 +84,9 @@ function fecharMes() {
   var outros = meses.slice(1).map(function (m) { return infoMes_(m.chave).nome + ': ' + m.linhas + ' linhas (ficam no ' + ABA.CTRL + ')'; });
   var usaResumo = CONFIG.modulos.resumo && ss.getSheetByName(ABA.RESUMO);
   var msg = 'Fechar ' + info.nome + '/' + info.ano + '\n\n' +
-    '• ' + meses[0].linhas + ' lançamentos e ' + dias + ' dias de motorista vão para as abas "Arq. ' + info.rotulo + '".\n' +
+    '• ' + meses[0].linhas + ' lançamentos e ' + dias + ' dias de motorista vão para as abas "Arq. ' + info.rotulo + '" (ficam ocultas).\n' +
     (usaResumo ? '• O ' + ABA.RESUMO + ' é arquivado, zerado e já fica com os dias do mês seguinte.\n' : '') +
+    (ss.getSheetByName(PARADAS.abas.historico) ? '• As paradas encerradas no mês vão para "Arq. ' + info.rotulo + ' Paradas" e o total entra na aba "' + PARADAS.abas.porMes + '".\n' : '') +
     (outros.length ? '• ' + outros.join('\n• ') + '\n' : '') +
     '• Cadastros, listas e o Pagar já digitado são mantidos.\n\n' +
     (semPagar ? '⚠ ' + semPagar + ' dias ainda SEM "Pagar" preenchido.\n' : '') +
@@ -100,7 +101,7 @@ function fecharMes() {
   sincronizar_();
   log_('(virada)', '', '', info.nome + '/' + info.ano, 'Mês fechado: ' + res.ctrl + ' lançamentos e ' + res.ind + ' dias arquivados; ' + res.ficaram + ' lançamentos ficaram no Controle');
   ui.alert('Mês fechado', info.nome + '/' + info.ano + ' arquivado.\n\n' + res.ctrl + ' lançamentos e ' + res.ind +
-    ' dias de motorista estão nas abas "Arq. ' + info.rotulo + '".\nA planilha está pronta para o mês novo.', ui.ButtonSet.OK);
+    ' dias de motorista estão nas abas "Arq. ' + info.rotulo + '" (ocultas: ' + menu_('Mostrar / ocultar meses fechados') + ').\nA planilha está pronta para o mês novo.', ui.ButtonSet.OK);
 }
 
 /** Roda uma operação com a trava da planilha; avisa e registra erros. */
@@ -135,9 +136,34 @@ function executarVirada_(alvo) {
   regravar_(ctrl, sc.resto, CTRL_NCOLS, nC);
   regravar_(ind, si.resto, IND_NCOLS, nI);
   limparBackupDoMes_(ss, alvo, chaveMes);
+  var arqP = typeof arquivarParadasDoMes_ === 'function' ? arquivarParadasDoMes_(ss, alvo) : null;   // Frota parada
   ss.setActiveSheet(ctrl);
+  ocultarArquivos_([arqC, arqI, arqR, arqP]);   // mês fechado sai oculto (menu: Mostrar / ocultar meses fechados)
   return { ctrl: sc.mes.length, ind: si.mes.length, ficaram: sc.resto.length };
 }
+
+/** Menu: Mostrar / ocultar meses fechados (abas "Arq. ..."). */
+function alternarMesesFechados() {
+  var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
+  var arqs = ss.getSheets().filter(function (sh) { return /^Arq\. /.test(sh.getName()); });
+  if (!arqs.length) { ui.alert('Ainda não há meses fechados.'); return; }
+  var algumVisivel = arqs.some(function (sh) { return !sh.isSheetHidden(); });
+  if (algumVisivel) {
+    var ativa = ss.getActiveSheet();
+    if (ativa && arqs.some(function (sh) { return sh.getName() === ativa.getName(); })) ss.setActiveSheet(ss.getSheetByName(ABA.CTRL));
+    arqs.forEach(function (sh) { sh.hideSheet(); });
+    ss.toast(arqs.length + ' aba(s) de meses fechados ocultada(s).', 'Meses fechados', 5);
+  } else {
+    arqs.forEach(function (sh) { sh.showSheet(); });
+    ss.toast(arqs.length + ' aba(s) de meses fechados à mostra (no fim da barra de abas).', 'Meses fechados', 5);
+  }
+}
+
+/** Esconde as abas de arquivo recém-criadas (depois de voltar para o Controle). */
+function ocultarArquivos_(abas) {
+  abas.forEach(function (sh) { if (sh) sh.hideSheet(); });
+}
+
 
 /** Move lançamentos de um mês já fechado para as abas de arquivo dele. */
 function anexarAoArquivo_(alvo) {
@@ -171,6 +197,8 @@ function anexarAoArquivo_(alvo) {
   regravar_(ctrl, sc.resto, CTRL_NCOLS, nC);
   regravar_(ind, si.resto, IND_NCOLS, nI);
   limparBackupDoMes_(ss, alvo, chaveMes);
+  var arqP = typeof arquivarParadasDoMes_ === 'function' ? arquivarParadasDoMes_(ss, alvo) : null;   // Frota parada
+  if (arqP) { ss.setActiveSheet(ctrl); arqP.hideSheet(); }
   return { ctrl: sc.mes.length, revisar: revisar };
 }
 

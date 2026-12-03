@@ -80,15 +80,17 @@ var ABA = {
 };
 var PATIO = CONFIG.rotuloPatio;
 
-// Controle de Tráfego: A:K digitação | L Status | M:Q dados do SGF
+// Controle de Tráfego: A:K digitação | L Status da placa e M Motivo do status (vão para a Frota Parada) | N Status | O:S dados do SGF
 var CI = { DATA: 0, MOT: 1, VIAG: 2, PLACA: 3, ORIG: 4, INI: 5, FIM: 6, CTE: 7, GUIA: 8, TALHAO: 9, OBS: 10 };
 var CTRL_COLS_ENTRADA = 11;
-var CTRL_COL_STATUS = 12;
-var CTRL_COL_SGF = 13;
-var CTRL_NCOLS = 17;
+var CTRL_COL_STATUS_PLACA = 12;
+var CTRL_COL_MOTIVO_STATUS = 13;
+var CTRL_COL_STATUS = 14;
+var CTRL_COL_SGF = 15;
+var CTRL_NCOLS = 19;
 var CTRL_SGF_CAB = ['Início descarga (SGF)', 'Fim descarga (SGF)', 'Peso líquido t (SGF)', 'Volume m³ (SGF)', 'Densidade (SGF)'];
 var CTRL_CABECALHO = ['Data', 'Motorista', 'Viagem (1ª/2ª)', 'Placa (cavalo)', 'Origem (horto)', 'Início jornada', 'Fim jornada',
-  'CTe', 'Guia CEM', 'Talhão', 'Observação (vai para o MOTIVO)', 'Status (auto)'].concat(CTRL_SGF_CAB);
+  'CTe', 'Guia CEM', 'Talhão', 'Observação (vai para o MOTIVO)', 'Status da placa (vai para a Frota Parada)', 'Motivo do status', 'Status (auto)'].concat(CTRL_SGF_CAB);
 
 // Prod. Individual (colunas a partir de 1)
 var IND_COL = { DATA: 1, PLACA: 2, MOT: 3, PAGAR: 4, HORTO: 5, MOTIVO: 6, OBS: 7, STATUS: 8 };

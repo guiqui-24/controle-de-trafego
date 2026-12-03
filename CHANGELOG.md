@@ -4,6 +4,25 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [2.0.0] - 2026-12-03
+
+### Incluído
+- Módulo **Frota parada** (menu > Frota parada):
+  - aba *Frota Parada* com painel (cartões, parados agora, por status) e a situação de cada caminhão, com tempo parado;
+  - aba *Histórico de Paradas* com cada parada encerrada (tempo e custo estimado por hora, `PARADAS.custoHora`); corrigir início ou fim recalcula tempo e custo;
+  - status da frota numa tabela na aba Listas (H:I, "Conta como parada? SIM/NÃO") e menu *Cadastrar status*: opção nova não precisa mexer no código.
+- Controle de Tráfego ↔ Frota parada nos dois sentidos: o status e o motivo escolhidos no Controle vão para a Frota Parada, e a última linha de cada caminhão no Controle acompanha o que mudar na Frota Parada. Placa nova na linha traz o status atual do caminhão.
+- Linha com placa **PÁTIO**: o status vai para a placa escrita no motivo ou para o caminhão do motorista no Cadastro.
+- Motivo em branco num status que conta como parada vira "Usuário deixou em branco".
+- Menu *Reaplicar Status da placa das linhas selecionadas*.
+- Preenchimento pelo **Cadastro**: ao escolher o motorista, a placa e o início da jornada vêm sozinhos (só o que está vazio ou ainda automático; o que foi digitado à mão é mantido). Folguista com mais de um caminhão recebe as opções.
+- *Cadastrar placa* também inclui a placa na Frota Parada.
+- Fechamento do mês: as abas de arquivo saem **ocultas** (menu *Mostrar / ocultar meses fechados*); as paradas do mês vão para `Arq. MMM-AAAA Paradas` e o total entra na aba **Paradas por mês**. Menu *Arquivar paradas de meses anteriores* para meses já fechados.
+- O *Configurar* da Frota parada confere o fuso horário da planilha.
+
+### Mudou (colunas — versão major)
+- Controle de Tráfego ganhou **L "Status da placa"** e **M "Motivo do status"**. O Status passa para N e os dados do SGF para O:S (19 colunas). A planilha modelo foi regerada.
+
 ## [1.0.0] - 2026-12-01
 
 Primeira versão pública.

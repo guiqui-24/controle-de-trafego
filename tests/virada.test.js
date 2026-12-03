@@ -77,3 +77,19 @@ test('com o módulo de Resumo desligado, o Resumo não é tocado', () => {
   assert.equal(ss.getSheetByName('Arq. JAN-2027 Resumo'), null);
   assert.equal(ss.getSheetByName('Resumo diário').linhas()[0][1], 61);
 });
+
+test('mês fechado sai oculto e o menu mostra / oculta os arquivos', () => {
+  const { g, ss, ui } = comFevereiro();
+  ui.responder('janeiro');
+  g.fecharMes();
+  const arqs = ['Arq. JAN-2027 Controle', 'Arq. JAN-2027 Individual', 'Arq. JAN-2027 Resumo'].map((n) => ss.getSheetByName(n));
+  assert.ok(arqs.every((a) => a && a.oculta), 'as 3 abas de arquivo ficam ocultas');
+  assert.ok(!ss.getSheetByName('Controle de Tráfego').oculta);
+  assert.match(ui.mensagens.at(-1), /ocultas/);
+  g.alternarMesesFechados();
+  assert.ok(arqs.every((a) => !a.oculta), 'mostrar');
+  g.alternarMesesFechados();
+  assert.ok(arqs.every((a) => a.oculta), 'ocultar de novo');
+  g.onOpen();
+  assert.ok(ui.menu.itens.some(([, f]) => f === 'alternarMesesFechados'));
+});

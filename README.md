@@ -19,7 +19,9 @@ Ela foi feita para uso no dia a dia de um setor de tráfego. Por isso aguenta v�
 | **Conferência em tempo real** | A coluna *Status* aponta o que está errado: motorista ou placa fora do cadastro, 2ª viagem sem 1ª, CTe ou Guia CEM repetidos, mesma placa no mesmo horário… |
 | **A decisão do gerente fica salva** | As colunas *Pagar* e *Observação (gerente)* nunca são sobrescritas pelo script. Se alguém apagar linhas da Prod. Individual, elas voltam com essas decisões (há um backup escondido). |
 | **Listas suspensas** | Motorista, placa, origem e viagem são escolhidos numa lista, não digitados. O cadastro avisa sobre nomes e placas parecidos (“SOUZA” × “SOUSA”). |
-| **Fechamento do mês** | Um item do menu arquiva o Controle, a Prod. Individual e o Resumo diário do mês em abas `Arq. MMM-AAAA …` e deixa o mês seguinte pronto. Lançamentos atrasados de um mês já fechado vão para o arquivo certo. |
+| **Preenchimento pelo Cadastro** | Escolheu o motorista, a placa e o início da jornada vêm da aba *Cadastro*. O que for digitado à mão é respeitado. |
+| **Frota parada** | Painel com o status de cada caminhão, tempo parado, histórico de paradas e custo estimado. O status pode ser escolhido no próprio Controle (colunas L e M) e as duas abas ficam sincronizadas. Veja **[docs/frota-parada.md](docs/frota-parada.md)**. |
+| **Fechamento do mês** | Um item do menu arquiva o Controle, a Prod. Individual, o Resumo diário e as paradas do mês em abas `Arq. MMM-AAAA …` (ocultas) e deixa o mês seguinte pronto. O total de paradas, horas e custo de cada mês fica na aba *Paradas por mês*. Lançamentos atrasados de um mês já fechado vão para o arquivo certo. |
 | **Importação do SGF** | Cole o relatório do cubo de transporte (Guias de CEM) e a planilha preenche, pela Guia CEM, o início e o fim da descarga, o peso líquido, o volume e a densidade. Também avisa sobre placas e talhões diferentes do SGF. |
 | **Proteção leve** | As colunas automáticas avisam antes de serem editadas, sem travar ninguém. Toda ação fica registrada na aba *Log*. |
 
@@ -59,13 +61,16 @@ Veja todas as opções em **[docs/personalizacao.md](docs/personalizacao.md)**.
 | Aba | Quem preenche | Para quê |
 |---|---|---|
 | **Instruções** | — | Como usar, para quem está chegando. |
-| **Controle de Tráfego** | Você (A:K) · script (L:Q) | Uma linha por viagem. Status e dados do SGF são automáticos. |
+| **Controle de Tráfego** | Você (A:M) · script (N:S) | Uma linha por viagem. L e M = status e motivo do caminhão (Frota parada); Status e dados do SGF são automáticos. |
 | **Prod. Individual** | Script · gerente (Pagar, Observação) | Um dia por motorista. Base para pagamento de produtividade. |
 | **Cadastro** | Fórmulas | Conferência rápida motorista × placa do dia. |
 | **Cavalos x Carretas** | Você | Composição da frota: cavalo, carretas, tipo e situação. |
 | **Folguistas** | Fórmulas | Quantos dias cada folguista rodou e com qual placa. |
 | **Resumo diário** | Você (cargas) · fórmulas | Cargas do dia contra a meta e volume estimado. |
-| **Listas** | Você (ou menu Cadastrar) | Motoristas ativos, placas, origens e ex-motoristas (só para o histórico). |
+| **Listas** | Você (ou menu Cadastrar) | Motoristas ativos, placas, origens, ex-motoristas (só para o histórico) e a tabela de status da frota (H:I). |
+| **Frota Parada** | Script · você (status, motivo) | Painel e situação atual de cada caminhão. |
+| **Histórico de Paradas** | Script | Cada parada encerrada, com tempo e custo estimado. |
+| **Paradas por mês** | Script | Total de cada mês fechado: paradas, horas, custo, caminhão mais parado. |
 | **Log** | Script | Registro de tudo que o script fez. |
 | **Importação SGF** | Você cola, o script lê e limpa | Área de colagem do relatório do SGF. |
 

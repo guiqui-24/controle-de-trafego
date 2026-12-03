@@ -46,7 +46,7 @@ EX = ['ROBERTO ANTIGO MELO']
 ORIGENS = ['FAZENDA SANTA CLARA', 'HORTO BOA VISTA', 'HORTO SERRA AZUL', 'PÁTIO', 'ASSUMIR NO HORTO', 'FOI BUSCAR NO HORTO', 'PARADA DE 24H']
 TALHOES = ['012A', '013B', '021C', '030E']
 CAB_CTRL = ['Data', 'Motorista', 'Viagem (1ª/2ª)', 'Placa (cavalo)', 'Origem (horto)', 'Início jornada', 'Fim jornada', 'CTe', 'Guia CEM', 'Talhão',
-            'Observação (vai para o MOTIVO)', 'Status (auto)', 'Início descarga (SGF)', 'Fim descarga (SGF)', 'Peso líquido t (SGF)',
+            'Observação (vai para o MOTIVO)', 'Status da placa (vai para a Frota Parada)', 'Motivo do status', 'Status (auto)', 'Início descarga (SGF)', 'Fim descarga (SGF)', 'Peso líquido t (SGF)',
             'Volume m³ (SGF)', 'Densidade (SGF)']
 CAB_IND = ['Data', 'Placa', 'Motorista', 'Pagar (gerente)', 'Horto', 'Motivo', 'Observação (gerente)', 'Status (auto)']
 TODOS = sorted({m for p in FIXOS.values() for m in p} | set(FOLGUISTAS.values()))
@@ -163,7 +163,7 @@ def gerar():
     linhas = [
         ('Assunto', 'Como funciona'),
         ('Primeiro uso', 'Extensões > Apps Script > cole o conteúdo de dist/Code.gs > Salvar > recarregue a planilha > menu Tráfego > Configurar (fazer uma vez) e autorize. Depois apague os dados de exemplo e cadastre os seus na aba Listas.'),
-        ('Onde digitar', 'Só no "Controle de Tráfego", colunas A a K (cabeçalho escuro): Data, Motorista, Viagem, Placa, Origem, Início/Fim jornada, CTe, Guia CEM, Talhão e Observação. A coluna L (Status) e as colunas M a Q (dados do SGF) são automáticas.'),
+        ('Onde digitar', 'Só no "Controle de Tráfego", colunas A a K (cabeçalho escuro): Data, Motorista, Viagem, Placa, Origem, Início/Fim jornada, CTe, Guia CEM, Talhão e Observação. As colunas L (Status da placa) e M (Motivo do status) são opcionais e vão para a Frota Parada. A coluna N (Status) e as colunas O a S (dados do SGF) são automáticas.'),
         ('Uma linha por viagem', '1ª e 2ª viagem do mesmo motorista no mesmo dia ficam em linhas separadas. Dia sem viagem: Placa = PÁTIO e, se for o caso, explique na Observação.'),
         ('Prod. Individual', 'Preenchida sozinha: uma linha por motorista por dia. Só "Pagar" e "Observação" (cabeçalho amarelo) são digitadas pela gerência, e o script nunca as altera.'),
         ('Status vermelho', 'Avisa motorista, placa ou origem fora da lista, 2ª viagem sem 1ª, mais de uma 1ª no dia, viagens demais, mesma placa e horário, CTe ou Guia CEM repetidos. Neste modelo há um erro proposital: a mesma Guia CEM em duas linhas.'),
@@ -188,9 +188,9 @@ def gerar():
     # Controle de Tráfego
     ws = wb.create_sheet('Controle de Tráfego')
     ws.append(CAB_CTRL)
-    larguras(ws, [11, 30, 9, 13, 22, 11, 11, 10, 12, 9, 34, 40, 17, 17, 11, 11, 11])
-    cabecalho(ws, range(1, 12))
-    cabecalho(ws, range(12, 18), 'auto')
+    larguras(ws, [11, 30, 9, 13, 22, 11, 11, 10, 12, 9, 34, 26, 30, 40, 17, 17, 11, 11, 11])
+    cabecalho(ws, range(1, 14))
+    cabecalho(ws, range(14, 20), 'auto')
     N = 4000
     corpo(ws, 2, N, 1, 1, fmt='dd/mm/yyyy', centro=True)
     corpo(ws, 2, N, 2, 2)
@@ -198,31 +198,33 @@ def gerar():
     corpo(ws, 2, N, 6, 7, fmt='hh:mm', centro=True)
     corpo(ws, 2, N, 8, 10, fmt='@', centro=True)
     corpo(ws, 2, N, 11, 11)
-    corpo(ws, 2, N, 12, 12, bg=TEMA['auto_claro'])
-    corpo(ws, 2, N, 13, 14, bg=TEMA['auto_claro'], fmt='dd/mm/yyyy hh:mm', centro=True)
-    corpo(ws, 2, N, 15, 17, bg=TEMA['auto_claro'], fmt='0.00', centro=True)
+    corpo(ws, 2, N, 12, 12, centro=True)
+    corpo(ws, 2, N, 13, 13)
+    corpo(ws, 2, N, 14, 14, bg=TEMA['auto_claro'])
+    corpo(ws, 2, N, 15, 16, bg=TEMA['auto_claro'], fmt='dd/mm/yyyy hh:mm', centro=True)
+    corpo(ws, 2, N, 17, 19, bg=TEMA['auto_claro'], fmt='0.00', centro=True)
     dens = {}
     for i, (l, st) in enumerate(zip(controle, calc['status']), 2):
-        vals = [d(l[0]), l[1], l[2], l[3], l[4] or None, h(l[5]), h(l[6]), l[7] or None, l[8] or None, l[9] or None, l[10] or None, st]
+        vals = [d(l[0]), l[1], l[2], l[3], l[4] or None, h(l[5]), h(l[6]), l[7] or None, l[8] or None, l[9] or None, l[10] or None, None, None, st]
         for c, v in enumerate(vals, 1):
             ws.cell(i, c).value = v
         if l[8] and l[0] <= '2027-01-05':          # dois primeiros dias já importados do SGF (exemplo)
             g = int(l[8])
             base = d(l[0]) + dt.timedelta(hours=8 if l[5] == '07:00' or (not l[5] and g % 2) else 21, minutes=(g * 7) % 50)
-            ws.cell(i, 13).value = base
-            ws.cell(i, 14).value = base + dt.timedelta(minutes=45 + g % 15)
+            ws.cell(i, 15).value = base
+            ws.cell(i, 16).value = base + dt.timedelta(minutes=45 + g % 15)
             peso = round(37 + (g % 30) / 10, 2)
             vol = round(44 + (g % 35) / 10, 2)
-            ws.cell(i, 15).value, ws.cell(i, 16).value = peso, vol
-            ws.cell(i, 17).value = dens.setdefault(l[4], 410.5 if 'BOA' in l[4] else 495.2 if 'SERRA' in l[4] else 452.8)
+            ws.cell(i, 17).value, ws.cell(i, 18).value = peso, vol
+            ws.cell(i, 19).value = dens.setdefault(l[4], 410.5 if 'BOA' in l[4] else 495.2 if 'SERRA' in l[4] else 452.8)
     ws.freeze_panes = 'C2'
-    ws.auto_filter.ref = f'A1:Q{N}'
+    ws.auto_filter.ref = f'A1:S{N}'
     lista(ws, f'C2:C{N}', '"1ª,2ª"', 'Viagem', 'Use 1ª ou 2ª.')
     lista(ws, f'B2:B{N}', '=Listas!$A$2:$A$500', 'Motorista', 'Escolha da lista. Novo: menu Tráfego > Cadastrar motorista.')
     lista(ws, f'D2:D{N}', '=Listas!$B$2:$B$500', 'Placa', 'Escolha da lista (ou PÁTIO). Nova: menu Tráfego > Cadastrar placa.')
     lista(ws, f'E2:E{N}', '=Listas!$C$2:$C$200', 'Origem', 'Escolha da lista. Nova: menu Tráfego > Cadastrar origem.')
-    ws.conditional_formatting.add(f'L2:L{N}', FormulaRule(formula=['AND($L2<>"",$L2<>"OK")'], **VERMELHO))
-    ws.conditional_formatting.add(f'A2:K{N}', FormulaRule(formula=['AND($L2<>"",$L2<>"OK")'], fill=fill('FFF1F2')))
+    ws.conditional_formatting.add(f'N2:N{N}', FormulaRule(formula=['AND($N2<>"",$N2<>"OK")'], **VERMELHO))
+    ws.conditional_formatting.add(f'A2:K{N}', FormulaRule(formula=['AND($N2<>"",$N2<>"OK")'], fill=fill('FFF1F2')))
 
     # Prod. Individual
     ind = wb.create_sheet('Prod. Individual')
