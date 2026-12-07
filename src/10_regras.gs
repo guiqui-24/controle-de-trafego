@@ -1,14 +1,3 @@
-// =============================================================================
-// REGRAS DO CONTROLE — confere cada lançamento e monta a produtividade do dia
-// =============================================================================
-
-/**
- * Lê as linhas do Controle (A:K) e devolve:
- *   status[i]   -> 'OK', mensagens separadas por ' | ' ou '' (linha vazia)
- *   individuais -> [{ key, data, placa, mot, horto, motivo, ok }], uma por motorista por dia
- * ctx = { dateKey: function(Date) -> 'yyyy-MM-dd', motoristas: {}, placas: {}, origens: {} }
- * (as listas podem ser null para não conferir)
- */
 function processarControle_(rows, ctx) {
   var n = rows.length, info = new Array(n), grupos = {}, ordem = [];
   for (var i = 0; i < n; i++) {

@@ -69,6 +69,10 @@ O `.clasp.json.example` já aponta `rootDir` para `src/` e define a ordem dos ar
 
 Veja no [CHANGELOG](../CHANGELOG.md) se a versão mudou alguma coluna.
 
+### Da versão 1.0 para a 2.x
+
+A 2.0 colocou duas colunas novas no Controle de Tráfego: **L "Status da placa"** e **M "Motivo do status"**. Não precisa mexer na planilha: na primeira sincronização depois de colar o código novo, o script insere as duas colunas, o Status passa para N e os dados do SGF para O:S, sem perder nada. Depois rode **Tráfego → Frota parada → Configurar / refazer o visual** para criar as listas das colunas novas.
+
 ## Problemas comuns
 
 | Sintoma | O que fazer |

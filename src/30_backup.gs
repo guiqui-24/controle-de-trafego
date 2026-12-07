@@ -1,10 +1,3 @@
-// =============================================================================
-// BACKUP DO PAGAR / OBSERVAÇÃO — devolve linhas apagadas da Prod. Individual
-// =============================================================================
-// O Pagar e a Observação de cada dia ficam copiados numa aba oculta. Se alguém apagar
-// uma linha da Prod. Individual (ou o conteúdo dela), a sincronização recria o dia perto
-// das outras linhas da mesma data, com o Pagar de volta, e registra no Log.
-
 function abaBackup_(ss) {
   var sh = ss.getSheetByName(ABA.BKP);
   if (!sh) {
@@ -16,7 +9,6 @@ function abaBackup_(ss) {
   return sh;
 }
 
-/** chave 'yyyy-MM-dd|MOTORISTA' -> { data, mot, pagar, obs } */
 function lerBackup_(ss) {
   var sh = ss.getSheetByName(ABA.BKP), m = {};
   if (!sh) return m;
@@ -28,9 +20,6 @@ function lerBackup_(ss) {
   return m;
 }
 
-/** Atualiza o mapa com o que está na Individual agora.
- *  Dia presente com Pagar/Obs -> guarda; presente e vazio -> remove (foi limpo de propósito);
- *  dia ausente -> mantém (é o que permite restaurar uma linha apagada). */
 function atualizarMapaBackup_(bkp, linhasInd, dateKey) {
   var visto = {};
   linhasInd.forEach(function (r) {
@@ -64,7 +53,6 @@ function gravarBackup_(ss, linhas) {
   if (linhas.length) sh.getRange(2, 1, linhas.length, BKP_HEAD.length).setValues(linhas);
 }
 
-/** Tira do backup os dias de um mês fechado (eles já estão no arquivo do mês). */
 function limparBackupDoMes_(ss, alvo, chaveMes) {
   var bkp = lerBackup_(ss), mudou = false;
   Object.keys(bkp).forEach(function (k) {
@@ -74,7 +62,6 @@ function limparBackupDoMes_(ss, alvo, chaveMes) {
   if (mudou) gravarBackup_(ss, mapaParaLinhas_(bkp));
 }
 
-/** Índice (0-based) da última linha com data <= dia; -1 se nenhuma. */
 function posicaoPorData_(datas, chaveDia, dateKey) {
   var pos = -1;
   for (var i = 0; i < datas.length; i++) {

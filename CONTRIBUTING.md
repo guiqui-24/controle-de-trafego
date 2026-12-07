@@ -30,6 +30,7 @@ npm test
 - Apps Script (V8), mas escrito em ES5 com `var` e `function`, igual ao resto do código.
 - Função terminada em `_` é privada no Apps Script: não aparece no menu e **não pode** ser usada como gatilho. Funções chamadas pelo menu ou por gatilhos ficam sem `_` (há um teste para isso).
 - Todos os arquivos `.gs` dividem o mesmo escopo global. Constantes novas ficam em `00_config.gs`.
+- Sem comentários no código: só a assinatura no topo do `00_config.gs`. O que precisa de explicação vai para `docs/` (as opções de configuração ficam em `docs/personalizacao.md`).
 - Textos para o usuário em português, curtos e dizendo o que fazer.
 - O script nunca apaga o que alguém digitou. Na dúvida, ele avisa e não mexe.
 

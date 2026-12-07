@@ -1,42 +1,21 @@
-// =============================================================================
-// FROTA PARADA — status de cada caminhão, tempo parado e histórico de paradas
-// =============================================================================
-// Aba "Frota Parada": painel colorido no topo e, abaixo, uma linha por caminhão. Quem usa só escolhe o STATUS (e, se quiser,
-// escreve Motivo e Observações). O script grava sozinho o início e o fim da parada, e cada
-// parada encerrada vira uma linha na aba "Histórico de Paradas".
-//
-// As opções de status ficam numa tabela na aba Listas (colunas H e I, configurável abaixo):
-//   H = nome do status   |   I = "Conta como parada?" (SIM ou NÃO)
-// Para criar uma opção nova, basta acrescentar uma linha nessa tabela. A lista suspensa,
-// o resumo e o script passam a reconhecer a opção sem mexer no código.
-
 var PARADAS = {
-  // Nome do menu principal (só aparece nas mensagens).
   nomeMenu: 'Tráfego',
 
   abas: { painel: 'Frota Parada', historico: 'Histórico de Paradas', listas: 'Listas', log: 'Log',
     controle: 'Controle de Tráfego', cadastro: 'Cadastro', porMes: 'Paradas por mês' },
 
-  // Coluna do Controle de Tráfego com o "Status da placa" (12 = L, entre a Observação e o Status).
   colStatusControle: 12,
 
-  // Coluna do Controle com o "Motivo do status" (13 = M, logo depois do Status da placa).
   colMotivoControle: 13,
 
-  // Texto gravado quando um status que conta como parada é escolhido no Controle sem motivo
-  // (e no histórico, se a parada fechar sem motivo). DISPONÍVEL, EM VIAGEM etc. ficam sem motivo.
   motivoVazio: 'Usuário deixou em branco',
 
-  // Custo estimado de uma hora de caminhão parado (R$). Valor de exemplo: ajuste para a sua empresa (0 = não calcular).
   custoHora: 250,
 
-  // Início do número de cada parada no histórico (OCO-001, OCO-002, ...).
   prefixoId: 'OCO-',
 
-  // Coluna da aba Listas onde começa a tabela de status (8 = H; a coluna seguinte é o "Conta como parada?").
   colStatusListas: 8,
 
-  // Tabela criada na primeira configuração (depois quem manda é a aba Listas).
   statusPadrao: [
     ['DISPONÍVEL', 'NÃO'],
     ['EM VIAGEM', 'NÃO'],
@@ -45,16 +24,13 @@ var PARADAS = {
     ['SEM MOTORISTA', 'SIM']
   ],
 
-  // Fuso horário que a planilha deve usar (o Configurar avisa se estiver diferente).
   fusoHorario: 'America/Sao_Paulo',
 
-  // Recalcula a planilha a cada minuto para o "Tempo parado" andar sozinho.
   atualizarACadaMinuto: true
 };
 
 var PAR_CAB = ['Prefixo', 'Placa', 'Status', 'Início da parada', 'Fim da parada', 'Tempo parado', 'Motivo', 'Observações',
   'Parada aberta (auto)'];
-// Linha do cabeçalho da tabela de caminhões (as linhas de cima são o painel).
 var PAR_LIN_CAB = 8;
 var PC = { PREF: 1, PLACA: 2, STATUS: 3, INI: 4, FIM: 5, TEMPO: 6, MOTIVO: 7, OBS: 8, ABERTA: 9 };
 var PAR_NCOLS = 9;
@@ -66,46 +42,36 @@ var HIST_NCOLS = 11;
 var PROTECAO_PARADAS = 'frota-parada:auto';
 var FMT_DATA_HORA = 'dd/mm/yyyy hh:mm';
 
-/** 'colunas H e I' conforme a configuração. */
 function colunasStatus_() {
   var c = PARADAS.colStatusListas;
   return 'colunas ' + String.fromCharCode(64 + c) + ' e ' + String.fromCharCode(65 + c);
 }
 
-// -----------------------------------------------------------------------------
-// Apoio (próprio deste arquivo, para não depender de nada do Code.gs)
-// -----------------------------------------------------------------------------
-
-/** Texto sem acento, em maiúsculas e com espaços simples. */
 function pNorm_(v) {
   return String(v === null || v === undefined ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toUpperCase().replace(/\s+/g, ' ').trim();
 }
 function pTxt_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
 function pData_(d) { return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime()); }
-/** 'dd/mm hh:mm' */
 function pDataHora_(d) {
   var z = function (n) { return (n < 10 ? '0' : '') + n; };
   return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
 }
 function pToast_(msg) { SpreadsheetApp.getActive().toast(msg, PARADAS.nomeMenu, 8); }
 
-/** Registra na aba Log (se ela existir). */
 function pLog_(aba, celula, antes, depois, obs) {
   var sh = SpreadsheetApp.getActive().getSheetByName(PARADAS.abas.log);
   if (sh) sh.appendRow([new Date(), aba, celula, antes, depois, obs || '']);
 }
 function pLogErro_(err) {
-  try { pLog_('(erro)', '', '', '', String(err && err.stack ? err.stack : err)); } catch (x) { /* sem log */ }
+  try { pLog_('(erro)', '', '', '', String(err && err.stack ? err.stack : err)); } catch (x) { }
 }
 
-/** Pergunta um texto; devolve null se cancelar. */
 function pPerguntar_(titulo, texto) {
   var ui = SpreadsheetApp.getUi(), resp = ui.prompt(titulo, texto, ui.ButtonSet.OK_CANCEL);
   return resp.getSelectedButton() === ui.Button.OK ? resp.getResponseText() : null;
 }
 
-/** Placas de caminhão da aba Listas: a coluna cujo cabeçalho começa com "Placa" (sem PÁTIO). */
 function placasDaListas_(ss) {
   var sh = ss.getSheetByName(PARADAS.abas.listas);
   if (!sh) return [];
@@ -117,11 +83,6 @@ function placasDaListas_(ss) {
     .filter(function (p) { return /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p); });
 }
 
-// -----------------------------------------------------------------------------
-// Regras (funções puras, testadas fora do Google)
-// -----------------------------------------------------------------------------
-
-/** Linhas [status, SIM/NÃO] da aba Listas -> { 'NOME NORMALIZADO': { nome, parada } } */
 function tabelaStatus_(linhas) {
   var t = {};
   (linhas || []).forEach(function (r) {
@@ -132,20 +93,15 @@ function tabelaStatus_(linhas) {
   return t;
 }
 
-/**
- * O que fazer quando o status de um caminhão muda.
- * aberta = status que abriu a parada em andamento ('' se não há), novo = status escolhido.
- */
 function transicaoParada_(aberta, novo, tabela) {
   var a = pNorm_(aberta), n = pNorm_(novo), info = tabela[n];
   var r = { fechar: false, abrir: false, desconhecido: n !== '' && !info, nome: info ? info.nome : pTxt_(novo) };
-  if (a && a === n) return r;            // escolheu de novo o mesmo status: nada muda
-  r.fechar = a !== '';                    // havia parada aberta e o status mudou: encerra
-  r.abrir = !!(info && info.parada);      // o status novo conta como parada: abre outra
+  if (a && a === n) return r;
+  r.fechar = a !== '';
+  r.abrir = !!(info && info.parada);
   return r;
 }
 
-/** Próximo ID do histórico a partir dos que já existem (pega o maior número). */
 function proximoIdParada_(ids, prefixo) {
   var max = 0;
   (ids || []).forEach(function (v) {
@@ -160,7 +116,6 @@ function proximoIdParada_(ids, prefixo) {
   };
 }
 
-/** Duração em dias (o formato [h]:mm do Google mostra em horas). */
 function duracaoDias_(ini, fim) {
   if (!pData_(ini) || !pData_(fim)) return '';
   return Math.max(0, (fim.getTime() - ini.getTime()) / 86400000);
@@ -171,13 +126,11 @@ function custoParada_(dias) {
   return Math.round(dias * 24 * PARADAS.custoHora * 100) / 100;
 }
 
-/** Linha pronta para o histórico. */
 function linhaHistorico_(id, agora, p) {
   var dias = duracaoDias_(p.inicio, p.fim);
   return [id, agora, p.prefixo, p.placa, p.tipo, p.motivo || '', p.inicio, p.fim, dias, p.obs || '', custoParada_(dias)];
 }
 
-/** "27/11/2026 20:07" ou Date -> Date (ou null). */
 function dataHoraBr_(v) {
   if (pData_(v)) return v;
   var m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
@@ -185,10 +138,8 @@ function dataHoraBr_(v) {
   return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
 }
 
-/** Placa sem espaço nem traço: 'ABC-1D23' -> 'ABC1D23'. */
 function placaLimpa_(v) { return pNorm_(v).replace(/[\s-]/g, ''); }
 
-/** Troca as vírgulas que separam argumentos por ponto e vírgula (fora das aspas). */
 function virgulaParaPontoVirgula_(f) {
   var out = '', aspas = false;
   for (var i = 0; i < f.length; i++) {
@@ -199,17 +150,12 @@ function virgulaParaPontoVirgula_(f) {
   return out;
 }
 
-// -----------------------------------------------------------------------------
-// Edição do status (chamado pelo onEdit)
-// -----------------------------------------------------------------------------
-
 function lerTabelaStatus_(ss) {
   var sh = ss.getSheetByName(PARADAS.abas.listas);
   if (!sh) return {};
   return tabelaStatus_(sh.getRange(2, PARADAS.colStatusListas, Math.max(sh.getMaxRows() - 1, 1), 2).getValues());
 }
 
-/** Chamado pelo onEdit quando a edição é na aba Frota Parada. */
 function paradasAoEditar_(e) {
   var r1 = Math.max(e.range.getRow(), PAR_LIN_CAB + 1), r2 = e.range.getLastRow();
   var c1 = e.range.getColumn(), c2 = e.range.getLastColumn(), toca = function (c) { return c1 <= c && c2 >= c; };
@@ -223,7 +169,7 @@ function paradasAoEditar_(e) {
     var ss = SpreadsheetApp.getActive(), painel = e.range.getSheet();
     var res = toca(PC.STATUS) ? aplicarStatus_(ss, painel, r1, r2, new Date()) : { desconhecidos: [], mensagens: [] };
     var placas = painel.getRange(r1, PC.PLACA, r2 - r1 + 1, 1).getValues().map(function (r) { return r[0]; });
-    try { refletirNoControle_(ss, placas); } catch (err2) { pLogErro_(err2); }   // Frota Parada -> Controle
+    try { refletirNoControle_(ss, placas); } catch (err2) { pLogErro_(err2); }
     if (res.desconhecidos.length) {
       pToast_('Status que não está na tabela da aba ' + PARADAS.abas.listas + ' (' + colunasStatus_() + '): ' + res.desconhecidos.join(', ') +
         '. Ele não conta como parada até ser cadastrado lá.');
@@ -235,7 +181,6 @@ function paradasAoEditar_(e) {
   }
 }
 
-/** Aplica a mudança de status nas linhas r1..r2 do painel. Devolve o que foi feito. */
 function aplicarStatus_(ss, painel, r1, r2, agora) {
   var tabela = lerTabelaStatus_(ss), n = r2 - r1 + 1;
   var v = painel.getRange(r1, 1, n, PAR_NCOLS).getValues();
@@ -277,7 +222,6 @@ function aplicarStatus_(ss, painel, r1, r2, agora) {
   return res;
 }
 
-/** Acrescenta paradas encerradas no fim do histórico. */
 function gravarHistoricoParadas_(ss, paradas, agora) {
   var sh = ss.getSheetByName(PARADAS.abas.historico) || prepararHistorico_(ss);
   var ult = ultimaLinhaCom_(sh, 1);
@@ -296,18 +240,12 @@ function formatarLinhasHistorico_(sh, r, n) {
   sh.getRange(r, 11, n, 1).setNumberFormat('"R$" #,##0.00');
 }
 
-/** Última linha com algo escrito na coluna (ignora fórmulas que devolvem vazio). */
 function ultimaLinhaCom_(sh, col) {
   var v = sh.getRange(1, col, sh.getMaxRows(), 1).getValues();
   for (var i = v.length - 1; i >= 0; i--) if (pTxt_(v[i][0]) !== '') return i + 1;
   return 1;
 }
 
-// -----------------------------------------------------------------------------
-// Montagem das abas
-// -----------------------------------------------------------------------------
-
-// Cores (azul-marinho + cores de alerta).
 var COR = {
   marinho: '#1F3864', vermelho: '#C62828', verde: '#2E7D32', laranja: '#EF6C00', roxo: '#6A1B9A', azul: '#1565C0',
   vinho: '#8E0000', cinza: '#455A64',
@@ -316,7 +254,6 @@ var COR = {
 };
 var FONTE = 'Arial';
 
-/** Grava uma fórmula escrita com vírgulas; se a planilha recusar, tenta com ponto e vírgula. */
 function setFormulaLocal_(range, f) {
   range.setFormula(f);
   SpreadsheetApp.flush();
@@ -352,10 +289,9 @@ function prepararTabelaStatus_(ss) {
   return vazia;
 }
 
-/** Aba no formato antigo (cabeçalho na linha 1)? Desce a tabela para abrir espaço para o painel. */
 function abrirEspacoParaPainel_(sh) {
   if (PAR_LIN_CAB <= 1 || pNorm_(sh.getRange(1, PC.PLACA).getValue()) !== 'PLACA') return false;
-  var faixa = sh.getRange(1, 11, Math.min(60, sh.getMaxRows()), Math.max(sh.getMaxColumns() - 10, 1));   // resumo antigo (K:P)
+  var faixa = sh.getRange(1, 11, Math.min(60, sh.getMaxRows()), Math.max(sh.getMaxColumns() - 10, 1));
   faixa.breakApart();
   faixa.clear();
   sh.insertRowsBefore(1, PAR_LIN_CAB - 1);
@@ -369,7 +305,6 @@ function prepararPainel_(ss) {
   var L1 = PAR_LIN_CAB + 1, n = sh.getMaxRows() - PAR_LIN_CAB;
   var nc = Math.min(sh.getMaxColumns(), 20);
 
-  // Letras e alturas
   sh.getRange(1, 1, sh.getMaxRows(), nc).setFontFamily(FONTE).setVerticalAlignment('middle');
   sh.getRange(L1, 1, n, PAR_NCOLS).setFontSize(10).setFontColor('#263238').setBackground(null).setFontWeight('normal');
   sh.setRowHeights(L1, n, 24);
@@ -391,7 +326,6 @@ function prepararPainel_(ss) {
     .requireValueInRange(listas.getRange(2, c, Math.max(listas.getMaxRows() - 1, 1), 1), true).setAllowInvalid(false)
     .setHelpText('Escolha o status. Opção nova: menu ' + PARADAS.nomeMenu + ' > Frota parada > Cadastrar status.').build());
 
-  // Cores dos status (a aba é só desta automação, então as regras são refeitas do zero)
   var I = '$I' + L1, C = '$C' + L1, regra = function (f) { return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(f); };
   sh.setConditionalFormatRules([
     regra('=' + I + '<>""').setBackground(COR.vermelho).setFontColor('#FFFFFF').setRanges([sh.getRange(L1, PC.STATUS, n, 1)]).build(),
@@ -412,7 +346,6 @@ function prepararPainel_(ss) {
   return sh;
 }
 
-/** Bordas da tabela de caminhões (até a última placa) e moldura do painel. */
 function bordasTabela_(sh) {
   var S = SpreadsheetApp.BorderStyle, ult = ultimaLinhaPainel_(sh), nc = PAR_NCOLS - 1;
   var resto = sh.getMaxRows() - ult;
@@ -424,7 +357,6 @@ function bordasTabela_(sh) {
   sh.getRange(1, 1, PAR_LIN_CAB - 1, nc).setBorder(true, true, true, true, null, null, COR.marinho, S.SOLID_MEDIUM);
 }
 
-/** Cartão colorido: título numa linha, número grande na de baixo. */
 function cartao_(sh, linha, col, ncols, titulo, formula, cor, corClara, formato) {
   var t = sh.getRange(linha, col, 1, ncols), v = sh.getRange(linha + 1, col, 1, ncols);
   t.merge().setValue(titulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(9)
@@ -436,7 +368,6 @@ function cartao_(sh, linha, col, ncols, titulo, formula, cor, corClara, formato)
   v.setBorder(null, true, true, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
 }
 
-/** Painel no topo da aba Frota Parada (linhas 1 a PAR_LIN_CAB - 1). Só fórmulas: atualiza sozinho. */
 function montarPainelTopo_(sh) {
   var topo = sh.getRange(1, 1, PAR_LIN_CAB - 1, PAR_NCOLS - 1), L1 = PAR_LIN_CAB + 1;
   topo.breakApart();
@@ -449,13 +380,11 @@ function montarPainelTopo_(sh) {
     .setBackground(COR.marinho).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(16).setHorizontalAlignment('center');
   sh.setRowHeight(1, 40);
 
-  // 1ª fileira: como está a frota agora
   cartao_(sh, 2, 1, 2, 'CAMINHÕES', '=COUNTA(' + B + ')', COR.marinho, COR.marinhoClaro, '0');
   cartao_(sh, 2, 3, 1, 'PARADOS AGORA', '=COUNTIF(' + I + ',"?*")', COR.vermelho, COR.vermelhoClaro, '0');
   cartao_(sh, 2, 4, 2, 'RODANDO / DISPONÍVEIS', '=A3-C3', COR.verde, COR.verdeClaro, '0');
   cartao_(sh, 2, 6, 2, 'TAXA DE PARADOS', '=IF(A3=0,0,C3/A3)', COR.laranja, COR.laranjaClaro, '0%');
   cartao_(sh, 2, 8, 1, 'PARADA MAIS LONGA AGORA', '=IFERROR(MAX(FILTER(NOW()-' + D + ',' + I + '<>"")),0)', COR.roxo, COR.roxoClaro, '[h]:mm');
-  // 2ª fileira: o mês
   cartao_(sh, 4, 1, 2, 'PARADAS NO MÊS', '=COUNTIFS(' + H + 'H2:H,' + mes + ')', COR.azul, COR.azulClaro, '0');
   cartao_(sh, 4, 3, 1, 'HORAS PARADAS NO MÊS', '=SUMIFS(' + H + 'I2:I,' + H + 'H2:H,' + mes + ')', COR.azul, COR.azulClaro, '[h]:mm');
   cartao_(sh, 4, 4, 2, 'CUSTO ESTIMADO NO MÊS', '=SUMIFS(' + H + 'K2:K,' + H + 'H2:H,' + mes + ')', COR.vinho, COR.vermelhoClaro, '"R$" #,##0');
@@ -463,7 +392,6 @@ function montarPainelTopo_(sh) {
   cartao_(sh, 4, 8, 1, 'ATUALIZADO EM', '=NOW()', COR.cinza, COR.cinzaClaro, 'dd/mm hh:mm');
   [2, 4].forEach(function (r) { sh.setRowHeight(r, 22); sh.setRowHeight(r + 1, 46); });
 
-  // Quem está parado (mais antigo primeiro) e quantos em cada status
   var f = function (x) { return 'FILTER(' + x + ',' + I + '<>"")'; };
   var faixa = function (linha, rotulo, cor, corClara, formula, altura) {
     sh.getRange(linha, 1, 1, 2).merge().setValue(rotulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold')
@@ -513,10 +441,8 @@ function protegerParadas_(ss) {
   ].forEach(function (r) { r.protect().setDescription(PROTECAO_PARADAS).setWarningOnly(true); });
 }
 
-/** Última linha da tabela de caminhões (no mínimo a linha do cabeçalho). */
 function ultimaLinhaPainel_(painel) { return Math.max(ultimaLinhaCom_(painel, PC.PLACA), PAR_LIN_CAB); }
 
-/** Coloca no painel as placas da aba Listas que ainda não estão lá. Devolve quantas entraram. */
 function incluirPlacasNoPainel_(ss) {
   var painel = ss.getSheetByName(PARADAS.abas.painel);
   var ja = {}, L1 = PAR_LIN_CAB + 1;
@@ -535,11 +461,6 @@ function incluirPlacasNoPainel_(ss) {
   return novas.length;
 }
 
-// -----------------------------------------------------------------------------
-// Menu
-// -----------------------------------------------------------------------------
-
-/** Acrescenta o submenu "Frota parada" ao menu principal (chamado no onOpen). */
 function adicionarMenuParadas_(menu) {
   var sub = SpreadsheetApp.getUi().createMenu('Frota parada')
     .addItem('Cadastrar status', 'cadastrarStatusFrota')
@@ -551,7 +472,6 @@ function adicionarMenuParadas_(menu) {
   return menu.addSeparator().addSubMenu(sub);
 }
 
-/** Distância de Levenshtein (quantas letras mudam de um texto para o outro). */
 function pDist_(a, b) {
   var m = a.length, n = b.length, d = [], i, j;
   for (i = 0; i <= m; i++) d[i] = [i];
@@ -564,7 +484,6 @@ function pDist_(a, b) {
   return d[m][n];
 }
 
-/** Menu: Frota parada > Cadastrar status */
 function cadastrarStatusFrota() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive();
   var sh = ss.getSheetByName(PARADAS.abas.listas), c = PARADAS.colStatusListas;
@@ -597,7 +516,6 @@ function cadastrarStatusFrota() {
   ui.alert('Status cadastrado: ' + nome + ' (conta como parada: ' + conta + ').\nJá aparece na lista suspensa da aba ' + PARADAS.abas.painel + '.');
 }
 
-/** Com o fuso errado, os horários gravados aparecem deslocados. Oferece corrigir. */
 function conferirFuso_(ss, ui) {
   var fuso = ss.getSpreadsheetTimeZone(), certo = PARADAS.fusoHorario;
   if (!certo || fuso === certo) return;
@@ -610,7 +528,6 @@ function conferirFuso_(ss, ui) {
   }
 }
 
-/** Menu: Frota parada > Configurar */
 function configurarParadas() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
   try {
@@ -638,20 +555,10 @@ function configurarParadas() {
   }
 }
 
-/** Menu: Frota parada > Incluir placas novas */
 function atualizarCaminhoesParados() {
   var n = incluirPlacasNoPainel_(SpreadsheetApp.getActive());
   SpreadsheetApp.getUi().alert(n ? n + ' placa(s) incluída(s) no painel.' : 'Todas as placas da aba ' + PARADAS.abas.listas + ' já estão no painel.');
 }
-
-// =============================================================================
-// CONTROLE DE TRÁFEGO: preenchimento pelo Cadastro e coluna "Status da placa"
-// =============================================================================
-// Ao escolher o motorista no Controle, a placa e o início da jornada vêm da aba Cadastro.
-// Só é preenchido o que está vazio ou o que tinha vindo do cadastro do motorista anterior:
-// o que a pessoa digitou à mão nunca é trocado.
-// A coluna "Status da placa" manda o status para a Frota Parada (como se fosse escolhido lá) e a
-// coluna "Motivo do status" vira o motivo da parada (em branco: "Usuário deixou em branco").
 
 var CT = { MOT: 2, PLACA: 4, INI: 6, OBS: 11 };
 var NOMES_VAZIOS = ['', 'VAGO', 'SEM FOLGUISTA', '-'];
@@ -659,7 +566,6 @@ var CAB_STATUS_CONTROLE = 'Status da placa (vai para a Frota Parada)';
 
 function nomeCadastro_(v) { var n = pNorm_(v); return NOMES_VAZIOS.indexOf(n) >= 0 ? '' : n; }
 
-/** 'hh:mm' de um horário (Date, fração do dia ou texto). '' se vazio ou inválido. */
 function hhmm_(v) {
   var h, m;
   if (pData_(v)) { h = v.getHours(); m = v.getMinutes(); }
@@ -672,7 +578,6 @@ function hhmm_(v) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
 }
 
-/** Linhas da aba Cadastro (colunas achadas pelo cabeçalho) -> [{ placa, turno, horario, fixo, folguista }] */
 function lerCadastroFrota_(linhas) {
   if (!linhas || linhas.length < 2) return [];
   var cab = linhas[0].map(pNorm_);
@@ -688,7 +593,6 @@ function lerCadastroFrota_(linhas) {
   }).filter(function (x) { return x.placa && (x.fixo || x.folguista); });
 }
 
-/** Onde o motorista trabalha: como fixo; se não for fixo, as vagas do bloco em que é folguista. */
 function vagasDoMotorista_(cad, mot) {
   var n = pNorm_(mot);
   if (!n) return { tipo: '', vagas: [] };
@@ -704,11 +608,6 @@ function placasUnicas_(vagas) {
   return u;
 }
 
-/**
- * O que preencher numa linha do Controle.
- * linha = { mot, placa, ini }; motAnterior = motorista que estava antes (troca numa célula só).
- * Devolve { placa?, ini?, aviso } — só vem a chave que deve ser gravada.
- */
 function sugestaoCadastro_(cad, linha, motAnterior, editouMot, editouPlaca) {
   var out = { aviso: '' }, v = vagasDoMotorista_(cad, linha.mot);
   var ant = motAnterior ? vagasDoMotorista_(cad, motAnterior).vagas : [];
@@ -720,7 +619,7 @@ function sugestaoCadastro_(cad, linha, motAnterior, editouMot, editouPlaca) {
     var u = placasUnicas_(v.vagas);
     if (placaEraAuto) {
       if (u.length === 1) placaFinal = u[0];
-      else if (placaAtual !== '') placaFinal = '';     // era a placa do motorista anterior: não serve mais
+      else if (placaAtual !== '') placaFinal = '';
     }
     if (placaFinal !== placaAtual) out.placa = placaFinal;
     var iniEraAuto = iniAtual === '' || ant.some(function (a) { return hhmm_(a.horario) === iniAtual; });
@@ -742,7 +641,6 @@ function sugestaoCadastro_(cad, linha, motAnterior, editouMot, editouPlaca) {
   return out;
 }
 
-/** Chamado pelo onEdit do Controle de Tráfego (antes da sincronização). Nunca impede o resto de rodar. */
 function controleAoEditar_(e) {
   try {
     var ss = SpreadsheetApp.getActive(), sh = e.range.getSheet();
@@ -757,7 +655,7 @@ function controleAoEditar_(e) {
       if (toca(CT.PLACA)) for (var l = r1; l <= rf; l++) placaMudou[l] = true;
     }
     if (toca(PARADAS.colStatusControle)) {
-      msgs = msgs.concat(statusPeloControle_(ss, sh, r1, r2));   // a pessoa escolheu o status: vale o dela
+      msgs = msgs.concat(statusPeloControle_(ss, sh, r1, r2));
     } else if (toca(PARADAS.colMotivoControle)) {
       msgs = msgs.concat(motivoPeloControle_(ss, sh, r1, r2));
     } else {
@@ -791,17 +689,11 @@ function preencherPeloCadastro_(ss, ctrl, r1, r2, editouMot, editouPlaca, motAnt
   return { avisos: avisos, linhasPlaca: linhasPlaca };
 }
 
-/** Linhas da aba Cadastro já lidas (lista vazia se não houver a aba). */
 function cadastroDaPlanilha_(ss) {
   var sh = ss.getSheetByName(PARADAS.abas.cadastro);
   return sh ? lerCadastroFrota_(sh.getDataRange().getValues()) : [];
 }
 
-/**
- * Qual caminhão uma linha do Controle quer dizer. Com placa de verdade, é ela. Com PÁTIO (ou vazio),
- * o motorista ficou no pátio e o status é do caminhão dele: a placa escrita no Motivo do status,
- * senão o caminhão do motorista no Cadastro. Devolve { placa, origem } ou { placa: '', aviso }.
- */
 function caminhaoDaLinha_(placa, motorista, motivo, cad) {
   var p = placaLimpa_(placa);
   if (p && p !== 'PATIO' && p !== 'PÁTIO') return { placa: p, origem: 'placa' };
@@ -814,11 +706,6 @@ function caminhaoDaLinha_(placa, motorista, motivo, cad) {
   return { placa: '', aviso: pTxt_(motorista) + ' não tem caminhão no Cadastro: escolha a placa ou escreva-a no Motivo do status.' };
 }
 
-/**
- * Frota Parada -> Controle: a ÚLTIMA linha de cada placa no Controle passa a mostrar o status (L) e o motivo (M)
- * atuais da Frota Parada. As linhas mais antigas não mudam: são o registro do que foi lançado em cada dia.
- * Gravado pelo script, não dispara o onEdit (não volta para a Frota Parada).
- */
 function refletirNoControle_(ss, placas) {
   var ctrl = ss.getSheetByName(PARADAS.abas.controle), painel = ss.getSheetByName(PARADAS.abas.painel);
   if (!ctrl || !painel || !placas || !placas.length) return 0;
@@ -840,7 +727,7 @@ function refletirNoControle_(ss, placas) {
     var a = atual[p];
     if (!a) return;
     var i = ultima[p], L = pTxt_(v[i][cs - 1]), M = pTxt_(v[i][cm - 1]);
-    var novoM = a.aberta ? (a.motivo || '') : (L === a.status ? M : '');   // sem parada aberta e mesmo status: mantém o texto
+    var novoM = a.aberta ? (a.motivo || '') : (L === a.status ? M : '');
     if (L === a.status && M === novoM) return;
     ctrl.getRange(i + 2, cs, 1, 2).setValues([[a.status, novoM]]);
     n++;
@@ -848,7 +735,6 @@ function refletirNoControle_(ss, placas) {
   return n;
 }
 
-/** Status atual de cada placa na Frota Parada: { PLACA: { status, aberta, inicio } } */
 function statusAtualDasPlacas_(painel) {
   var m = {}, L1 = PAR_LIN_CAB + 1, ult = ultimaLinhaPainel_(painel);
   if (ult < L1) return m;
@@ -859,11 +745,6 @@ function statusAtualDasPlacas_(painel) {
   return m;
 }
 
-/**
- * Quando a placa entra (ou muda) numa linha do Controle, mostra na coluna "Status da placa" o status
- * que ela tem agora na Frota Parada. Gravado pelo script, isso não muda nada na frota: só muda
- * se a pessoa escolher outro status.
- */
 function trazerStatusDaPlaca_(ss, ctrl, linhas) {
   var painel = ss.getSheetByName(PARADAS.abas.painel);
   if (!painel || !linhas.length) return [];
@@ -886,7 +767,6 @@ function trazerStatusDaPlaca_(ss, ctrl, linhas) {
   return msgs;
 }
 
-/** Leva o "Status da placa" escolhido no Controle para a Frota Parada. */
 function statusPeloControle_(ss, ctrl, r1, r2) {
   var painel = ss.getSheetByName(PARADAS.abas.painel);
   if (!painel) return ['Frota Parada ainda não configurada: menu ' + PARADAS.nomeMenu + ' > Frota parada > Configurar.'];
@@ -902,9 +782,9 @@ function statusPeloControle_(ss, ctrl, r1, r2) {
     if (cad === null) cad = cadastroDaPlanilha_(ss);
     var cam = caminhaoDaLinha_(placas[i][0], mots[i][0], mot, cad);
     if (!cam.placa) { msgs.push('Linha ' + (r1 + i) + ': ' + cam.aviso); continue; }
-    if (!mot && contaParada(st)) { mot = PARADAS.motivoVazio; motivos[i][0] = mot; motivoMudou = true; }   // só parada pede motivo
+    if (!mot && contaParada(st)) { mot = PARADAS.motivoVazio; motivos[i][0] = mot; motivoMudou = true; }
     if (!(cam.placa in porPlaca)) ordem.push(cam.placa);
-    porPlaca[cam.placa] = { placa: cam.placa, status: st, motivo: mot,   // várias linhas da mesma placa: vale a última
+    porPlaca[cam.placa] = { placa: cam.placa, status: st, motivo: mot,
       nota: cam.origem === 'cadastro' ? ' (caminhão de ' + pTxt_(mots[i][0]) + ' pelo Cadastro)' : cam.origem === 'motivo' ? ' (placa do Motivo)' : '' };
   }
   if (motivoMudou) fMotivo.setValues(motivos);
@@ -932,14 +812,13 @@ function statusPeloControle_(ss, ctrl, r1, r2) {
       else if (res.mensagens.length) msgs = msgs.concat(res.mensagens.map(function (m) { return m + q.nota; }));
       else msgs.push(q.placa + ': Frota Parada atualizada (' + q.status + ')' + q.nota + '.');
     });
-    refletirNoControle_(ss, ordem);   // a última linha de cada placa no Controle mostra o status atual
+    refletirNoControle_(ss, ordem);
   } finally {
     lock.releaseLock();
   }
   return msgs;
 }
 
-/** Motivo digitado (ou apagado) depois do status: atualiza o motivo da parada aberta daquela placa. */
 function motivoPeloControle_(ss, ctrl, r1, r2) {
   var painel = ss.getSheetByName(PARADAS.abas.painel);
   if (!painel) return [];
@@ -968,7 +847,6 @@ function motivoPeloControle_(ss, ctrl, r1, r2) {
   return msgs;
 }
 
-/** Prepara a coluna "Status da placa" do Controle de Tráfego (lista de status e destaque). */
 function prepararColunaStatusControle_(ss) {
   var ctrl = ss.getSheetByName(PARADAS.abas.controle);
   if (!ctrl) return false;
@@ -977,7 +855,7 @@ function prepararColunaStatusControle_(ss) {
     return pNorm_(ctrl.getRange(1, c).getValue()).indexOf('STATUS DA PLACA') === 0 &&
       pNorm_(ctrl.getRange(1, PARADAS.colMotivoControle).getValue()).indexOf('MOTIVO DO STATUS') === 0;
   };
-  if (!tem() && typeof sincronizar_ === 'function') sincronizar_();   // o Code.gs cria a coluna (com trava)
+  if (!tem() && typeof sincronizar_ === 'function') sincronizar_();
   if (!tem()) {
     throw new Error('As colunas ' + String.fromCharCode(64 + c) + ' e ' + String.fromCharCode(65 + c) + ' do ' + PARADAS.abas.controle +
       ' ainda não são "Status da placa" e "Motivo do status". ' +
@@ -999,13 +877,6 @@ function prepararColunaStatusControle_(ss) {
   return true;
 }
 
-// =============================================================================
-// FECHAMENTO DO MÊS DAS PARADAS
-// =============================================================================
-// No "Fechar mês", as paradas encerradas naquele mês saem do Histórico de Paradas e vão para a aba
-// "Arq. MMM-AAAA Paradas" (oculta). A aba "Paradas por mês" guarda o total de cada mês fechado:
-// quantas paradas, horas paradas e custo estimado.
-
 var MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 var CAB_POR_MES = ['Mês', 'Paradas', 'Horas paradas', 'Custo estimado (R$)', 'Caminhão com mais horas paradas', 'Horas por tipo de parada'];
 
@@ -1016,10 +887,8 @@ function pChaveMes_(ss) {
 function rotuloMes_(chave) { var p = chave.split('-'); return MESES_CURTOS[Number(p[1]) - 1] + '-' + p[0]; }
 function nomeArqParadas_(chave) { return 'Arq. ' + rotuloMes_(chave) + ' Paradas'; }
 
-/** Horas (com 1 casa) de uma duração em dias. */
 function horas_(dias) { return Math.round((Number(dias) || 0) * 24 * 10) / 10; }
 
-/** Totais de um mês a partir das linhas do histórico (mesmo formato do Histórico de Paradas). */
 function totaisDoMes_(linhas) {
   var t = { paradas: 0, dias: 0, custo: 0, porPlaca: {}, porTipo: {} };
   linhas.forEach(function (r) {
@@ -1039,10 +908,6 @@ function totaisDoMes_(linhas) {
   return t;
 }
 
-/**
- * Move as paradas encerradas no mês "chave" ('aaaa-mm') para a aba de arquivo e atualiza "Paradas por mês".
- * Devolve a aba de arquivo (ou null se não havia nada). Pode rodar de novo: acrescenta sem duplicar a linha do mês.
- */
 function arquivarParadasDoMes_(ss, chave) {
   var hist = ss.getSheetByName(PARADAS.abas.historico);
   if (!hist) return null;
@@ -1079,7 +944,6 @@ function arquivarParadasDoMes_(ss, chave) {
   return arq;
 }
 
-/** Cria (se preciso) a aba "Paradas por mês" e grava/atualiza a linha do mês. */
 function gravarResumoMensal_(ss, chave, t) {
   var sh = ss.getSheetByName(PARADAS.abas.porMes);
   if (!sh) {
@@ -1098,7 +962,6 @@ function gravarResumoMensal_(ss, chave, t) {
   sh.getRange(linha, 3).setNumberFormat('[h]:mm');
   sh.getRange(linha, 4).setNumberFormat('"R$" #,##0.00').setFontColor(COR.vinho);
   sh.getRange(linha, 6).setWrap(true);
-  // mantém em ordem de mês (a chave aaaa-mm fica escondida na coluna G para ordenar)
   sh.getRange(linha, 7).setValue(chave);
   sh.hideColumns(7);
   var n = ultimaLinhaCom_(sh, 1) - 1;
@@ -1106,7 +969,6 @@ function gravarResumoMensal_(ss, chave, t) {
   sh.getRange(1, 1, n + 1, CAB_POR_MES.length).setBorder(true, true, true, true, true, true, COR.borda, SpreadsheetApp.BorderStyle.SOLID);
 }
 
-/** Menu: Frota parada > Arquivar paradas de meses anteriores (as que ainda estão no histórico). */
 function arquivarParadasAntigas() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), hist = ss.getSheetByName(PARADAS.abas.historico);
   if (!hist) { ui.alert('Rode antes: menu ' + PARADAS.nomeMenu + ' > Frota parada > Configurar.'); return; }
@@ -1129,12 +991,11 @@ function arquivarParadasAntigas() {
   ui.alert('Pronto: ' + chaves.map(rotuloMes_).join(', ') + ' arquivado(s). Os totais estão na aba "' + PARADAS.abas.porMes + '".');
 }
 
-/** Chamado pelo onEdit na aba Histórico de Paradas: corrigiu Início ou Fim, recalcula Tempo e Custo da linha. */
 function historicoAoEditar_(e) {
   try {
     var sh = e.range.getSheet(), r1 = Math.max(e.range.getRow(), 2), r2 = e.range.getLastRow();
     var c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
-    if (r2 < r1 || c2 < 7 || c1 > 8) return;   // só Início (G) e Fim (H)
+    if (r2 < r1 || c2 < 7 || c1 > 8) return;
     var n = r2 - r1 + 1, v = sh.getRange(r1, 7, n, 2).getValues(), out = [], avisos = 0;
     v.forEach(function (r) {
       var ini = dataHoraBr_(r[0]), fim = dataHoraBr_(r[1]);
@@ -1150,7 +1011,6 @@ function historicoAoEditar_(e) {
   }
 }
 
-/** Menu: Frota parada > Reaplicar Status da placa das linhas selecionadas (aba Controle de Tráfego). */
 function reaplicarStatusSelecionado() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi(), sh = ss.getActiveSheet();
   if (!sh || sh.getName() !== PARADAS.abas.controle) {
