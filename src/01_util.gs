@@ -1,8 +1,3 @@
-// =============================================================================
-// UTILITÁRIOS — funções puras (sem acesso à planilha), testadas fora do Google
-// =============================================================================
-
-/** Texto sem acento, em maiúsculas e com espaços simples. */
 function normTxt_(s) {
   return String(s === null || s === undefined ? '' : s)
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -14,7 +9,6 @@ function normPlaca_(s) {
   return n === normTxt_(PATIO).replace(/\s+/g, '') ? PATIO : n;
 }
 
-/** '1', '1a', '1ª VIAGEM' -> '1ª'; vazio -> ''; outro -> '?' */
 function normViagem_(s) {
   var n = normTxt_(s);
   if (n === '') return '';
@@ -28,15 +22,13 @@ function normPagar_(v) {
   if (n === '') return '';
   if (n === 'SIM' || n === 'S') return 'SIM';
   if (n === 'NAO' || n === 'N') return 'NÃO';
-  return null;   // inválido
+  return null;
 }
 
-/** 'TALHÃO 029C', '29C' e '029C' são o mesmo talhão. */
 function normTalhao_(s) {
   return normTxt_(s).replace(/TALHAO/g, '').replace(/[^A-Z0-9]/g, '').replace(/^0+(?=\w)/, '');
 }
 
-/** Só os dígitos, sem zeros à esquerda ('000.123.456' -> '123456'). */
 function soDigitos_(s) {
   return String(s === null || s === undefined ? '' : s).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
 }
@@ -47,7 +39,6 @@ function isDate_(d) {
 
 function txt_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
 
-/** Distância de Levenshtein (quantas letras mudam de um texto para o outro). */
 function distancia_(a, b) {
   var m = a.length, n = b.length, d = [], i, j;
   for (i = 0; i <= m; i++) d[i] = [i];
@@ -60,7 +51,6 @@ function distancia_(a, b) {
   return d[m][n];
 }
 
-/** Nomes parecidos: até 3 letras de diferença ou 2 palavras em comum. */
 function parecido_(a, b) {
   if (distancia_(a, b) <= 3) return true;
   var ta = a.split(' '), tb = b.split(' '), comuns = 0;
@@ -68,17 +58,14 @@ function parecido_(a, b) {
   return comuns >= 2;
 }
 
-/** Duas placas são a mesma (ou equivalentes pela configuração)? */
 function mesmaPlaca_(a, b) {
   if (a === b) return true;
   var eq = CONFIG.placasEquivalentes || {};
   return eq[a] === b || eq[b] === a;
 }
 
-/** Texto "menu Tráfego > Item" para as mensagens. */
 function menu_(item) { return 'menu ' + CONFIG.nomeMenu + ' > ' + item; }
 
-/** Número em formato brasileiro ou americano: 38.910,5 / 38910.5 / 38,91. */
 function numBr_(v) {
   if (typeof v === 'number') return v;
   var t = String(v === null || v === undefined ? '' : v).trim().replace(/\s/g, '');
@@ -88,9 +75,6 @@ function numBr_(v) {
   return isNaN(n) ? null : n;
 }
 
-// =============================================================================
-// LOG E AVISOS
-// =============================================================================
 function logSheet_() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(ABA.LOG);
   if (!sh) {
@@ -106,7 +90,7 @@ function log_(aba, celula, antes, depois, obs) {
 }
 
 function logErro_(err) {
-  try { log_('(erro)', '', '', '', String(err && err.stack ? err.stack : err)); } catch (x) { /* sem log */ }
+  try { log_('(erro)', '', '', '', String(err && err.stack ? err.stack : err)); } catch (x) { }
 }
 
 function toast_(msg) { SpreadsheetApp.getActive().toast(msg, CONFIG.nomeMenu, 8); }

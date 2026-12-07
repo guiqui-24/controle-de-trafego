@@ -1,7 +1,3 @@
-// =============================================================================
-// MENU, CONFERÊNCIA E CONFIGURAÇÃO
-// =============================================================================
-
 function onOpen() {
   var m = SpreadsheetApp.getUi().createMenu(CONFIG.nomeMenu)
     .addItem('Sincronizar agora', 'sincronizarAgora')
@@ -22,7 +18,6 @@ function onOpen() {
     .addToUi();
 }
 
-/** Menu: Conferir lançamentos — resumo dos avisos sem alterar nada. */
 function conferirLancamentos() {
   var ss = SpreadsheetApp.getActive(), ctx = contexto_(ss);
   var ctrl = ss.getSheetByName(ABA.CTRL), ind = ss.getSheetByName(ABA.IND);
@@ -49,7 +44,6 @@ function conferirLancamentos() {
   SpreadsheetApp.getUi().alert('Conferência', t, SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
-/** Menu: Configurar (fazer uma vez) — proteções de aviso, gatilho, listas e 1ª sincronização. */
 function configurar() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive();
   logSheet_();
@@ -60,7 +54,6 @@ function configurar() {
       if (p.getDescription() === PROTECAO_AUTO) p.remove();
     });
   });
-  // Proteção só de AVISO: com uma conta compartilhada não dá para bloquear por pessoa.
   [
     ctrl.getRange(1, 1, 1, CTRL_NCOLS),
     ctrl.getRange(2, CTRL_COL_STATUS, ctrl.getMaxRows() - 1, 1),
@@ -71,7 +64,6 @@ function configurar() {
     ind.getRange(2, 8, ind.getMaxRows() - 1, 1)
   ].forEach(function (r) { r.protect().setDescription(PROTECAO_AUTO).setWarningOnly(true); });
 
-  // Gatilho de exclusão/inserção de linhas e ordenação (a função precisa ser pública).
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'aoAlterarPlanilha') ScriptApp.deleteTrigger(t);
   });
@@ -85,7 +77,6 @@ function configurar() {
     (r ? 'Sincronizado: ' + r.dias + ' dias de motorista.' : ''), ui.ButtonSet.OK);
 }
 
-/** Menu: Sobre */
 function sobre() {
   SpreadsheetApp.getUi().alert('Controle de Tráfego',
     'Planilha de controle de tráfego para transportadoras.\n\ncoded by Guiqui · made with passion\nLicença MIT',

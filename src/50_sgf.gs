@@ -1,12 +1,3 @@
-// =============================================================================
-// IMPORTAÇÃO DO SGF — cubo de transporte (Guias de CEM)
-// =============================================================================
-// A pessoa cola o relatório do SGF na aba "Importação SGF" e o script preenche, pela
-// Guia CEM de cada viagem do Controle: Início descarga (chegada na balança), Fim descarga
-// (saída do pátio), Peso líquido, Volume, Densidade e, se estiver vazio, o Talhão.
-// Lê o arquivo tanto como texto (ex.: '38,77', '1.909.518') quanto como valores já convertidos.
-
-/** Data (Date ou 'dd/mm/aaaa') -> [ano, mês 0-11, dia] */
 function partesData_(v) {
   if (isDate_(v)) return [v.getFullYear(), v.getMonth(), v.getDate()];
   var m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
@@ -16,7 +7,6 @@ function partesData_(v) {
   return [a, Number(m[2]) - 1, Number(m[1])];
 }
 
-/** Hora (Date, fração do dia ou 'hh:mm[:ss]') -> [h, m, s] */
 function partesHora_(v) {
   if (isDate_(v)) return [v.getHours(), v.getMinutes(), v.getSeconds()];
   if (typeof v === 'number' && v >= 0 && v < 1) {
@@ -36,7 +26,6 @@ function dataHora_(d, h) {
 
 function cabecalhoSgf_(s) { return normTxt_(s).toLowerCase(); }
 
-/** Lê o cubo colado. Devolve { ok, erro, porGuia: { guia: {...} }, lidas, semGuia, faltandoColunas }. */
 function lerCuboSgf_(linhas) {
   var hdr = -1;
   for (var i = 0; i < Math.min(linhas.length, 25); i++) {
@@ -51,12 +40,11 @@ function lerCuboSgf_(linhas) {
   var porGuia = {}, lidas = 0, semGuia = 0, densAtual = null;
   for (var r = hdr + 1; r < linhas.length; r++) {
     var L = linhas[r] || [], g = soDigitos_(L[C.guia]);
-    // a densidade só vem na 1ª linha de cada grupo do relatório: vale para as linhas de baixo
     if (C.densidade >= 0 && txt_(L[C.densidade]) !== '') densAtual = numBr_(L[C.densidade]);
-    if (!g) { if (L.some(function (v) { return txt_(v) !== ''; })) semGuia++; continue; }   // subtotais e totais
+    if (!g) { if (L.some(function (v) { return txt_(v) !== ''; })) semGuia++; continue; }
     lidas++;
     var peso = C.peso >= 0 ? numBr_(L[C.peso]) : null;
-    if (peso !== null && peso > 1000) peso = peso / 1000;   // kg -> t
+    if (peso !== null && peso > 1000) peso = peso / 1000;
     var vol = C.volume >= 0 ? numBr_(L[C.volume]) : null;
     porGuia[g] = {
       inicio: C.dataCheg >= 0 ? dataHora_(L[C.dataCheg], C.horaCheg >= 0 ? L[C.horaCheg] : null) : null,
@@ -72,7 +60,6 @@ function lerCuboSgf_(linhas) {
   return { ok: true, porGuia: porGuia, lidas: lidas, semGuia: semGuia, faltandoColunas: Object.keys(C).filter(function (k) { return C[k] < 0; }) };
 }
 
-/** Cruza o cubo com o Controle (sobre matrizes). entradas = A:K, sgfAtual = O:S. */
 function cruzarSgf_(entradas, sgfAtual, porGuia) {
   var usadas = {}, preenchidas = 0, naoAchadas = [], placaDif = [], talhaoDif = [], talhoes = [];
   var sgf = sgfAtual.map(function (r, i) {
@@ -97,7 +84,6 @@ function cruzarSgf_(entradas, sgfAtual, porGuia) {
   };
 }
 
-/** Importa o que estiver colado na aba "Importação SGF" (sem interface). */
 function executarImportacaoSgf_() {
   var ss = SpreadsheetApp.getActive(), aba = ss.getSheetByName(ABA.SGF);
   if (!aba) return { ok: false, vazio: true };
@@ -125,7 +111,6 @@ function executarImportacaoSgf_() {
   return res;
 }
 
-/** Menu: Importar SGF (colar arquivo) */
 function importarSgf() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive();
   var aba = ss.getSheetByName(ABA.SGF);

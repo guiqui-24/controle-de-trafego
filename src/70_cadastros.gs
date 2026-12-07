@@ -1,7 +1,3 @@
-// =============================================================================
-// CADASTROS — qualquer pessoa cadastra, o script confere duplicados e parecidos
-// =============================================================================
-
 function lerLista_(col) {
   var sh = SpreadsheetApp.getActive().getSheetByName(ABA.LISTAS);
   return sh.getRange(2, col, Math.max(sh.getMaxRows() - 1, 1), 1).getValues()
@@ -17,20 +13,17 @@ function gravarLista_(col, valor) {
   sh.getRange(2, col, sh.getMaxRows() - 1, 1).sort(1);
 }
 
-/** Pergunta um texto; devolve null se cancelar. */
 function perguntar_(titulo, texto) {
   var ui = SpreadsheetApp.getUi(), resp = ui.prompt(titulo, texto, ui.ButtonSet.OK_CANCEL);
   return resp.getSelectedButton() === ui.Button.OK ? resp.getResponseText() : null;
 }
 
-/** Mostra os parecidos e pergunta se é outro mesmo. */
 function confirmarParecidos_(titulo, parecidos, pergunta) {
   if (!parecidos.length) return true;
   var ui = SpreadsheetApp.getUi();
   return ui.alert(titulo, parecidos.slice(0, 8).join('\n') + '\n\n' + pergunta, ui.ButtonSet.YES_NO) === ui.Button.YES;
 }
 
-/** Menu: Cadastrar motorista */
 function cadastrarMotorista() {
   var ui = SpreadsheetApp.getUi(), t = perguntar_('Cadastrar motorista', 'Digite o NOME COMPLETO, como será usado na escala:');
   if (t === null) return;
@@ -45,7 +38,6 @@ function cadastrarMotorista() {
   ui.alert('Motorista cadastrado: ' + nome);
 }
 
-/** Menu: Cadastrar placa */
 function cadastrarPlaca() {
   var ui = SpreadsheetApp.getUi(), t = perguntar_('Cadastrar placa', 'Digite a placa do cavalo (ex.: ABC1D23):');
   if (t === null) return;
@@ -61,7 +53,6 @@ function cadastrarPlaca() {
   ui.alert('Placa cadastrada: ' + p);
 }
 
-/** Menu: Cadastrar origem (horto) / opção */
 function cadastrarOrigem() {
   var ui = SpreadsheetApp.getUi(), t = perguntar_('Cadastrar origem', 'Digite o nome do horto/fazenda ou da opção (ex.: ASSUMIR NO HORTO):');
   if (t === null) return;

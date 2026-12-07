@@ -1,8 +1,3 @@
-// =============================================================================
-// LISTAS SUSPENSAS — escolher em vez de digitar
-// =============================================================================
-
-/** [aba, linha inicial, coluna, tipo ('data' | 'lista' | 'faixa'), opções ou faixa na aba Listas, ajuda] */
 function regrasListas_() {
   var o = CONFIG.opcoes;
   return [
@@ -35,7 +30,6 @@ function aplicarListasSuspensas_(ss) {
   return feitas;
 }
 
-/** Menu: Recriar listas suspensas */
 function recriarListasSuspensas() {
   var feitas = aplicarListasSuspensas_(SpreadsheetApp.getActive());
   log_('(listas)', '', '', '', 'Listas suspensas recriadas: ' + feitas.length);

@@ -1,11 +1,3 @@
-// =============================================================================
-// VIRADA DE MÊS — arquiva o mês fechado e deixa a planilha pronta para o próximo
-// =============================================================================
-// O mês mais antigo do Controle vai para abas "Arq. MMM-AAAA Controle / Individual / Resumo"
-// (no fim da planilha, com aviso de proteção). Lançamentos do mês novo já digitados continuam.
-// Se alguém lançar um dia de um mês já fechado, rodar de novo move a linha para o arquivo.
-
-/** 'yyyy-MM' -> { nome: 'NOVEMBRO', ano: '2026', rotulo: 'NOV-2026' } */
 function infoMes_(chave) {
   var p = chave.split('-'), nome = MESES[Number(p[1]) - 1];
   return { nome: nome, ano: p[0], rotulo: nome.substring(0, 3) + '-' + p[0] };
@@ -16,14 +8,12 @@ function nomesArquivo_(chave) {
   return { ctrl: 'Arq. ' + r + ' Controle', ind: 'Arq. ' + r + ' Individual', resumo: 'Arq. ' + r + ' Resumo' };
 }
 
-/** Meses presentes na 1ª coluna, do mais antigo ao mais novo, com a quantidade de linhas. */
 function mesesPresentes_(rows, chaveMes) {
   var cont = {};
   rows.forEach(function (r) { if (isDate_(r[0])) { var k = chaveMes(r[0]); cont[k] = (cont[k] || 0) + 1; } });
   return Object.keys(cont).sort().map(function (k) { return { chave: k, linhas: cont[k] }; });
 }
 
-/** Separa as linhas do mês das demais. Linhas vazias são descartadas; sem data válida ficam no resto. */
 function separarPorMes_(rows, chave, chaveMes) {
   var mes = [], resto = [];
   rows.forEach(function (r) {
@@ -44,7 +34,6 @@ function mesSeguinte_(chave) {
   return a + '-' + (m < 10 ? '0' : '') + m;
 }
 
-/** Menu: Fechar mês (virada) */
 function fecharMes() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), chaveMes = chaveMesFn_(ss);
   sincronizar_();
@@ -104,7 +93,6 @@ function fecharMes() {
     ' dias de motorista estão nas abas "Arq. ' + info.rotulo + '" (ocultas: ' + menu_('Mostrar / ocultar meses fechados') + ').\nA planilha está pronta para o mês novo.', ui.ButtonSet.OK);
 }
 
-/** Roda uma operação com a trava da planilha; avisa e registra erros. */
 function comTrava_(ui, fn) {
   var lock = LockService.getDocumentLock();
   if (!lock.tryLock(30000)) { ui.alert('Outra atualização está em andamento. Tente de novo em alguns segundos.'); return null; }
@@ -112,7 +100,6 @@ function comTrava_(ui, fn) {
   finally { lock.releaseLock(); }
 }
 
-/** Faz a virada (sem interface). */
 function executarVirada_(alvo) {
   var ss = SpreadsheetApp.getActive(), chaveMes = chaveMesFn_(ss), nomes = nomesArquivo_(alvo);
   var ctrl = ss.getSheetByName(ABA.CTRL), ind = ss.getSheetByName(ABA.IND);
@@ -136,13 +123,12 @@ function executarVirada_(alvo) {
   regravar_(ctrl, sc.resto, CTRL_NCOLS, nC);
   regravar_(ind, si.resto, IND_NCOLS, nI);
   limparBackupDoMes_(ss, alvo, chaveMes);
-  var arqP = typeof arquivarParadasDoMes_ === 'function' ? arquivarParadasDoMes_(ss, alvo) : null;   // Frota parada
+  var arqP = typeof arquivarParadasDoMes_ === 'function' ? arquivarParadasDoMes_(ss, alvo) : null;
   ss.setActiveSheet(ctrl);
-  ocultarArquivos_([arqC, arqI, arqR, arqP]);   // mês fechado sai oculto (menu: Mostrar / ocultar meses fechados)
+  ocultarArquivos_([arqC, arqI, arqR, arqP]);
   return { ctrl: sc.mes.length, ind: si.mes.length, ficaram: sc.resto.length };
 }
 
-/** Menu: Mostrar / ocultar meses fechados (abas "Arq. ..."). */
 function alternarMesesFechados() {
   var ss = SpreadsheetApp.getActive(), ui = SpreadsheetApp.getUi();
   var arqs = ss.getSheets().filter(function (sh) { return /^Arq\. /.test(sh.getName()); });
@@ -159,13 +145,10 @@ function alternarMesesFechados() {
   }
 }
 
-/** Esconde as abas de arquivo recém-criadas (depois de voltar para o Controle). */
 function ocultarArquivos_(abas) {
   abas.forEach(function (sh) { if (sh) sh.hideSheet(); });
 }
 
-
-/** Move lançamentos de um mês já fechado para as abas de arquivo dele. */
 function anexarAoArquivo_(alvo) {
   var ss = SpreadsheetApp.getActive(), chaveMes = chaveMesFn_(ss), nomes = nomesArquivo_(alvo);
   var ctrl = ss.getSheetByName(ABA.CTRL), ind = ss.getSheetByName(ABA.IND);
@@ -197,14 +180,11 @@ function anexarAoArquivo_(alvo) {
   regravar_(ctrl, sc.resto, CTRL_NCOLS, nC);
   regravar_(ind, si.resto, IND_NCOLS, nI);
   limparBackupDoMes_(ss, alvo, chaveMes);
-  var arqP = typeof arquivarParadasDoMes_ === 'function' ? arquivarParadasDoMes_(ss, alvo) : null;   // Frota parada
+  var arqP = typeof arquivarParadasDoMes_ === 'function' ? arquivarParadasDoMes_(ss, alvo) : null;
   if (arqP) { ss.setActiveSheet(ctrl); arqP.hideSheet(); }
   return { ctrl: sc.mes.length, revisar: revisar };
 }
 
-// ---------- Resumo diário ----------
-
-/** Linhas do Resumo para os dias do mês (metas iniciais + fórmulas). */
 function linhasResumoMes_(chave, linhaIni, ncols, meta, baseVol) {
   var p = chave.split('-'), a = Number(p[0]), m = Number(p[1]);
   var dias = new Date(a, m, 0).getDate(), out = [];
@@ -212,12 +192,12 @@ function linhasResumoMes_(chave, linhaIni, ncols, meta, baseVol) {
     var r = linhaIni + d - 1, row = [];
     for (var c = 0; c < ncols; c++) row.push('');
     row[0] = new Date(a, m - 1, d);
-    row[2] = meta;                                                         // C  META
-    row[3] = '=IF(B' + r + '="","",B' + r + '/C' + r + ')';                // D  % cargas
-    row[4] = '=IF(B' + r + '="","",C' + r + '-B' + r + ')';                // E  diferença
-    row[10] = baseVol;                                                     // K  base de volume
-    row[11] = '=IF(J' + r + '="","",J' + r + '/K' + r + ')';               // L  % volume
-    row[13] = '=IF(OR(B' + r + '="",O' + r + '=""),"",B' + r + '/O' + r + ')'; // N  giro
+    row[2] = meta;
+    row[3] = '=IF(B' + r + '="","",B' + r + '/C' + r + ')';
+    row[4] = '=IF(B' + r + '="","",C' + r + '-B' + r + ')';
+    row[10] = baseVol;
+    row[11] = '=IF(J' + r + '="","",J' + r + '/K' + r + ')';
+    row[13] = '=IF(OR(B' + r + '="",O' + r + '=""),"",B' + r + '/O' + r + ')';
     out.push(row);
   }
   return out;
@@ -242,8 +222,6 @@ function virarResumo_(ss, resumo, alvo, chaveMes, nomeArq) {
   return arq;
 }
 
-// ---------- auxiliares de cópia ----------
-
 function copiarComDados_(ss, origem, nome, linhas, ncols) {
   var sh = origem.copyTo(ss).setName(nome);
   var n = sh.getMaxRows() - 1;
@@ -267,7 +245,6 @@ function acrescentar_(sh, linhas, ncols) {
   sh.getRange(ult + 2, 1, linhas.length, ncols).setValues(linhas);
 }
 
-/** Acrescenta casando as colunas pelo nome do cabeçalho (cria no fim as que faltarem). */
 function acrescentarPorCabecalho_(arq, cabOrigem, linhas) {
   if (!linhas.length) return;
   var nc = arq.getLastColumn(), cabArq = arq.getRange(1, 1, 1, nc).getValues()[0].map(normTxt_);
