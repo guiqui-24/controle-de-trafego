@@ -4,6 +4,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [2.1.0] - 2026-12-07
+
+### Incluído
+- Módulo **Conferência do turno** (menu > Conferência do turno), que só roda ao clicar:
+  - aba *Conferência do Turno* com as viagens de motoristas escalados que faltam lançar, os lançamentos repetidos e os CTe que faltam, cada um com o turno que devia lançar e um link para a célula;
+  - *Lançar motoristas que faltam*: janela com os escalados do turno anterior e do atual sem linha no Controle; os marcados viram linhas novas no fim do Controle;
+  - lê a escala de uma aba *Escala* ou de outra planilha (*Ligar a planilha da escala*), com folguista cobrindo folga e nomes parecidos casando com a aba Listas;
+  - configuração no objeto `CONFERENCIA` (horários da troca, prazos, hortos e talhões que exigem CTe, rodízio de equipes) e `modulos.conferencia` no `CONFIG`.
+- Aba *Escala* de exemplo na planilha modelo.
+
 ## [2.0.1] - 2026-12-07
 
 ### Corrigido

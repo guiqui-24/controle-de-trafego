@@ -11,6 +11,7 @@ function onOpen() {
     .addItem('Fechar mês (virada)', 'fecharMes')
     .addItem('Mostrar / ocultar meses fechados', 'alternarMesesFechados');
   adicionarMenuParadas_(m);
+  if (CONFIG.modulos.conferencia) adicionarMenuConferencia_(m);
   m.addSeparator()
     .addItem('Recriar listas suspensas', 'recriarListasSuspensas')
     .addItem('Configurar (fazer uma vez)', 'configurar')

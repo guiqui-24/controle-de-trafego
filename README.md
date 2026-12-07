@@ -21,6 +21,7 @@ Ela foi feita para uso no dia a dia de um setor de tráfego. Por isso aguenta v�
 | **Listas suspensas** | Motorista, placa, origem e viagem são escolhidos numa lista, não digitados. O cadastro avisa sobre nomes e placas parecidos (“SOUZA” × “SOUSA”). |
 | **Preenchimento pelo Cadastro** | Escolheu o motorista, a placa e o início da jornada vêm da aba *Cadastro*. O que for digitado à mão é respeitado. |
 | **Frota parada** | Painel com o status de cada caminhão, tempo parado, histórico de paradas e custo estimado. O status pode ser escolhido no próprio Controle (colunas L e M) e as duas abas ficam sincronizadas. Veja **[docs/frota-parada.md](docs/frota-parada.md)**. |
+| **Conferência do turno** | Na troca de turno, um clique mostra os motoristas escalados que faltam lançar, os lançamentos repetidos e os CTe que faltam, com o turno que devia lançar. Os motoristas que faltam podem ser lançados por uma janela. Veja **[docs/conferencia-turno.md](docs/conferencia-turno.md)**. |
 | **Fechamento do mês** | Um item do menu arquiva o Controle, a Prod. Individual, o Resumo diário e as paradas do mês em abas `Arq. MMM-AAAA …` (ocultas) e deixa o mês seguinte pronto. O total de paradas, horas e custo de cada mês fica na aba *Paradas por mês*. Lançamentos atrasados de um mês já fechado vão para o arquivo certo. |
 | **Importação do SGF** | Cole o relatório do cubo de transporte (Guias de CEM) e a planilha preenche, pela Guia CEM, o início e o fim da descarga, o peso líquido, o volume e a densidade. Também avisa sobre placas e talhões diferentes do SGF. |
 | **Proteção leve** | As colunas automáticas avisam antes de serem editadas, sem travar ninguém. Toda ação fica registrada na aba *Log*. |
@@ -49,7 +50,7 @@ var CONFIG = {
   exigirOrigem: true,
   placasEquivalentes: {},              // { 'RESERVA1A23': 'TITULAR1B45' }
   resumo: { metaCargas: 70, baseVolume: 2500 },
-  modulos: { sgf: true, resumo: true },
+  modulos: { sgf: true, resumo: true, conferencia: true },
   // ...nomes das abas, opções das listas, formato de placa
 };
 ```
@@ -71,6 +72,8 @@ Veja todas as opções em **[docs/personalizacao.md](docs/personalizacao.md)**.
 | **Frota Parada** | Script · você (status, motivo) | Painel e situação atual de cada caminhão. |
 | **Histórico de Paradas** | Script | Cada parada encerrada, com tempo e custo estimado. |
 | **Paradas por mês** | Script | Total de cada mês fechado: paradas, horas, custo, caminhão mais parado. |
+| **Escala** | Você (ou outra planilha ligada) | Escala dos motoristas, lida pela Conferência do turno. |
+| **Conferência do Turno** | Script | Pendências da troca de turno, refeitas a cada conferência. |
 | **Log** | Script | Registro de tudo que o script fez. |
 | **Importação SGF** | Você cola, o script lê e limpa | Área de colagem do relatório do SGF. |
 
@@ -91,6 +94,8 @@ src/10_regras.gs         regras do Status e montagem da Prod. Individual
 src/20_sincronizacao.gs  gatilhos onEdit / onChange e sincronização
 src/30_backup.gs         backup e restauração de Pagar/Observação
 src/40_virada.gs         fechamento do mês
+src/45_paradas.gs        frota parada, histórico e preenchimento pelo Cadastro
+src/47_conferencia.gs    conferência do turno e escala dos motoristas
 src/50_sgf.gs            leitura do cubo do SGF e cruzamento por Guia CEM
 src/60_listas.gs         listas suspensas
 src/70_cadastros.gs      cadastro de motorista, placa e origem
@@ -126,6 +131,7 @@ A planilha guarda nomes de motoristas, jornadas e decisões de pagamento, que s�
 - validates entries live (unknown driver or plate, duplicate waybill numbers, a second trip with no first trip, …);
 - keeps the manager's pay decisions safe, even when rows are deleted;
 - archives each month with one menu click;
+- at shift change, lists scheduled drivers with no trip logged, duplicate entries and missing waybills (one click, on demand);
 - imports unloading times, net weight, volume and density from the mill's SGF report, matched by *Guia CEM*.
 
 The interface and code are in Brazilian Portuguese. To get started, upload `modelo/Controle_de_Trafego_MODELO.xlsx` to Google Drive, paste `dist/Code.gs` into *Extensions → Apps Script*, reload, and run *Tráfego → Configurar*. Customize everything in the `CONFIG` object. Run `npm test` for the test suite. MIT licensed.
