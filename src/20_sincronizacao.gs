@@ -68,13 +68,34 @@ function contexto_(ss) {
   return ctx;
 }
 
+function migrarControle_(ctrl) {
+  var nc = Math.max(ctrl.getLastColumn(), CTRL_NCOLS);
+  var cab = ctrl.getRange(1, 1, 1, nc).getValues()[0].map(normTxt_);
+  var com = function (i, t) { return (cab[i] || '').indexOf(t) === 0; };
+  if (com(CTRL_COL_STATUS_PLACA - 1, 'STATUS DA PLACA')) return false;
+  if (!(com(CI.GUIA, 'GUIA CEM') && com(CI.TALHAO, 'TALHAO') && com(CI.OBS, 'OBSERVACAO') && com(CTRL_COLS_ENTRADA, 'STATUS'))) return false;
+  var n = Math.max(ctrl.getMaxRows() - 1, 1);
+  ctrl.insertColumnBefore(CTRL_COL_STATUS_PLACA);
+  ctrl.insertColumnBefore(CTRL_COL_STATUS_PLACA);
+  ctrl.getRange(1, CI.OBS + 1).copyTo(ctrl.getRange(1, CTRL_COL_STATUS_PLACA, 1, 2), { formatOnly: true });
+  ctrl.getRange(1, CTRL_COL_STATUS_PLACA, 1, 2).setValues([[CTRL_CABECALHO[CTRL_COL_STATUS_PLACA - 1], CTRL_CABECALHO[CTRL_COL_MOTIVO_STATUS - 1]]]);
+  ctrl.getRange(2, CTRL_COL_STATUS_PLACA, n, 2).clearContent().setDataValidation(null);
+  ctrl.setColumnWidth(CTRL_COL_STATUS_PLACA, 220);
+  ctrl.setColumnWidth(CTRL_COL_MOTIVO_STATUS, 230);
+  log_(ABA.CTRL, '', '', '', 'Colunas da versão 1 atualizadas: Status da placa (L), Motivo do status (M), Status (N), SGF (O:S)');
+  toast_('Controle de Tráfego atualizado para a versão 2: Status da placa em L, Motivo do status em M, Status em N e SGF em O:S. ' +
+    'Rode ' + menu_('Frota parada > Configurar / refazer o visual') + ' para criar as listas das colunas novas.');
+  return true;
+}
+
 function verificarEstrutura_(ctrl) {
+  migrarControle_(ctrl);
   var cab = ctrl.getRange(1, 1, 1, CTRL_NCOLS).getValues()[0].map(normTxt_);
   var esperado = [[CI.GUIA, 'GUIA CEM'], [CI.TALHAO, 'TALHAO'], [CI.OBS, 'OBSERVACAO'], [CTRL_COL_STATUS_PLACA - 1, 'STATUS DA PLACA'],
     [CTRL_COL_MOTIVO_STATUS - 1, 'MOTIVO DO STATUS'], [CTRL_COL_STATUS - 1, 'STATUS']];
   var erradas = esperado.filter(function (e) { return (cab[e[0]] || '').indexOf(e[1]) !== 0; });
   if (erradas.length) {
-    throw new Error('As colunas do "' + ABA.CTRL + '" não estão no formato esperado (A:K digitação, L Status, M:Q SGF). ' +
+    throw new Error('As colunas do "' + ABA.CTRL + '" não estão no formato esperado (A:K digitação, L Status da placa, M Motivo do status, N Status, O:S SGF). ' +
       'Confira o cabeçalho da linha 1 (esperado: ' + CTRL_CABECALHO.join(' | ') + '). Nada foi alterado.');
   }
 }

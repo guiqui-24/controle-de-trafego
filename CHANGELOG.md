@@ -4,6 +4,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [2.0.1] - 2026-12-07
+
+### Corrigido
+- Planilha da versão 1.0 (17 colunas, Status em L) não sincronizava depois de colar o código da 2.0. Agora o script insere sozinho as colunas **L "Status da placa"** e **M "Motivo do status"**, mantém os dados do SGF (que vão para O:S) e registra no Log.
+- A mensagem de colunas fora do formato citava o layout antigo.
+
+### Mudou
+- Código-fonte simplificado. A explicação de cada opção fica em `docs/`.
+- O `dist/Code.gs` não tem mais os marcadores com o nome de cada arquivo.
+
 ## [2.0.0] - 2026-12-03
 
 ### Incluído
