@@ -66,6 +66,11 @@ class Faixa {
   setNumberFormat() { return this; }
   setFormula(f) { this.aba.formulas[`${this.r},${this.c}`] = f; return this.setValue(f); }
   getDisplayValue() { return String(this.getValue()); }
+  getDisplayValues() { return this.getValues().map((r) => r.map(exibir)); }
+  setRichTextValues(v) { return this.setValues(v.map((r) => r.map((x) => x.texto))); }
+  setBackgrounds() { return this; }
+  setFontStyle() { return this; }
+  activate() { this.aba.planilha.ativa = this.aba; return this; }
   setFontWeight() { return this; }
   setFontColor() { return this; }
   setBackground() { return this; }
@@ -110,6 +115,9 @@ class Aba {
     this.regrasCond = [];
   }
   getName() { return this.nome; }
+  getParent() { return this.planilha; }
+  getSheetId() { return this.planilha.abas.indexOf(this) + 1; }
+  activate() { this.planilha.ativa = this; return this; }
   setName(n) { this.nome = n; return this; }
   getMaxRows() { return this.maxRows; }
   getMaxColumns() { return 40; }
@@ -169,7 +177,8 @@ class Aba {
 }
 
 class Planilha {
-  constructor(tz = 'America/Sao_Paulo') { this.tz = tz; this.abas = []; this.avisos = []; }
+  constructor(tz = 'America/Sao_Paulo', nome = 'Planilha') { this.tz = tz; this.nome = nome; this.abas = []; this.avisos = []; }
+  getName() { return this.nome; }
   criarAba(nome, dados, linhas) { const a = new Aba(this, nome, dados, linhas); this.abas.push(a); return a; }
   getSheetByName(n) { return this.abas.find((a) => a.nome === n) || null; }
   insertSheet(n) { return this.criarAba(n, [], 1000); }
@@ -198,6 +207,7 @@ class InterfaceFalsa {
     const r = this.respostas.shift();
     return { getSelectedButton: () => (r === null ? 'CANCEL' : 'OK'), getResponseText: () => (r == null ? '' : r) };
   }
+  showModalDialog(html, titulo) { this.dialogo = { html: html.html, titulo }; }
   createMenu(nome) {
     const ui = this, itens = [];
     const m = { itens, addItem: (t, f) => { itens.push([t, f]); return m; }, addSeparator: () => m,
@@ -208,11 +218,32 @@ class InterfaceFalsa {
 
 function formatarData(d, tz, formato) {
   const p = {};
-  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })
+  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(d).forEach((x) => { p[x.type] = x.value; });
-  if (formato === 'yyyy-MM') return `${p.year}-${p.month}`;
-  if (formato === 'yyyy-MM-dd') return `${p.year}-${p.month}-${p.day}`;
-  throw new Error('formato não suportado na simulação: ' + formato);
+  if (formato === 'XXX') {
+    const local = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    const min = Math.round((local - Math.floor(d.getTime() / 60000) * 60000) / 60000);
+    if (!min) return 'Z';
+    const a = Math.abs(min);
+    return (min < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
+  }
+  const mapa = { yyyy: p.year, MM: p.month, dd: p.day, HH: p.hour, H: String(Number(p.hour)), mm: p.minute };
+  const saida = formato.replace(/yyyy|MM|dd|HH|H|mm/g, (t) => mapa[t]);
+  if (/[a-zA-Z]/.test(saida)) throw new Error('formato não suportado na simulação: ' + formato);
+  return saida;
+}
+
+function exibir(v) {
+  if (!ehData(v)) return vazio(v) ? '' : String(v);
+  const z = (n) => String(n).padStart(2, '0');
+  if (v.getFullYear() < 1900) return `${z(v.getHours())}:${z(v.getMinutes())}`;
+  return `${z(v.getDate())}/${z(v.getMonth() + 1)}/${v.getFullYear()}`;
+}
+
+function textoRico() {
+  const r = { texto: '' };
+  const b = { setText: (t) => { r.texto = t; return b; }, setLinkUrl: (u) => { r.link = u; return b; }, build: () => r };
+  return b;
 }
 
 function construtorValidacao() {
@@ -241,6 +272,12 @@ function carregarScript(planilha, opcoes = {}) {
   }
   const ui = new InterfaceFalsa();
   const gatilhos = [];
+  const valoresProp = Object.assign({}, opcoes.propriedades || {});
+  const propriedades = {
+    getProperty: (k) => (k in valoresProp ? valoresProp[k] : null),
+    setProperty: (k, v) => { valoresProp[k] = String(v); return propriedades; },
+    deleteProperty: (k) => { delete valoresProp[k]; return propriedades; }
+  };
   const ctx = {
     console,
     SpreadsheetApp: {
@@ -251,9 +288,13 @@ function carregarScript(planilha, opcoes = {}) {
       openById: (id) => { const p = (opcoes.outras || {})[id]; if (!p) throw new Error('sem acesso'); return p; },
       newConditionalFormatRule: () => { const r = {}; const b = { whenFormulaSatisfied: (f) => { r.f = f; return b; }, setBackground: () => b, setFontColor: () => b, setRanges: () => b, build: () => r }; return b; },
       BorderStyle: { SOLID: 'SOLID', SOLID_MEDIUM: 'SOLID_MEDIUM', SOLID_THICK: 'SOLID_THICK' },
-      BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }
+      BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' },
+      BooleanCriteria: { CUSTOM_FORMULA: 'CUSTOM_FORMULA' },
+      newRichTextValue: textoRico
     },
-    Utilities: { formatDate: formatarData },
+    Utilities: { formatDate: formatarData, parseDate: (s) => new Date(s + 'T00:00:00') },
+    PropertiesService: { getDocumentProperties: () => propriedades },
+    HtmlService: { createHtmlOutput: (h) => { const o = { html: h, setWidth: () => o, setHeight: () => o }; return o; } },
     LockService: { getDocumentLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     ScriptApp: {
       getProjectTriggers: () => gatilhos.slice(),
@@ -265,6 +306,7 @@ function carregarScript(planilha, opcoes = {}) {
   vm.runInContext(codigo, ctx, { filename: opcoes.dist ? 'dist/Code.gs' : 'src/*.gs' });
   ctx.__ui = ui;
   ctx.__gatilhos = gatilhos;
+  ctx.__propriedades = valoresProp;
   return ctx;
 }
 

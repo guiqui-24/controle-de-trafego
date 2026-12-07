@@ -171,6 +171,7 @@ def gerar():
         ('Importar SGF', 'Menu Tráfego > Importar SGF: cole o cubo de transporte (Guias de CEM) na aba "Importação SGF" e rode o menu de novo. O script preenche Início/Fim de descarga, Peso, Volume e Densidade pela Guia CEM.'),
         ('Fechar o mês', 'Menu Tráfego > Fechar mês: o mês mais antigo vai para abas "Arq. MMM-AAAA" e o Controle, a Individual e o Resumo ficam prontos para o mês seguinte.'),
         ('Cadastros', 'Menu Tráfego > Cadastrar motorista / placa / origem. O script avisa se o nome ou a placa forem parecidos com algo que já existe.'),
+        ('Conferência do turno', 'Menu Tráfego > Conferência do turno > Conferir agora: compara a aba Escala (ou a planilha da escala ligada pelo menu) com o Controle e lista as viagens que faltam lançar, os lançamentos repetidos e os CTe que faltam, com o turno que devia lançar. Só roda quando você clica.'),
         ('Personalizar', 'Nome do menu, nomes das abas, metas e regras ficam no bloco CONFIG, no começo do código.'),
         ('Créditos', 'coded by Guiqui · made with passion — Licença MIT'),
     ]
@@ -355,6 +356,32 @@ def gerar():
         for c in (4, 5, 12, 14):
             rs.cell(rr, c).fill = fill(TEMA['auto_claro'])
     rs.freeze_panes = 'B2'
+
+    # Escala (exemplo do formato lido pela Conferência do turno)
+    esc = wb.create_sheet('Escala')
+    dias = [dt.datetime(MES[0], MES[1], x) for x in range(1, 32)]
+    esc.append(['PREFIXO', 'CIDADE', 'PLACA', 'HORÁRIO', 'TURNO', 'MOTORISTA'] + dias)
+    def folga(p, t, x):
+        i = CAVALOS.index(p)
+        return (x.day + i) % 5 == 0 if t == 'DIA' else (x.day + i) % 7 == 0
+
+    def hora(t, j):
+        return f'{(7 if t == "DIA" else 19) + j // 2:02d}:{30 * (j % 2):02d}'
+
+    for b, placas in BLOCOS.items():
+        for j, p in enumerate(placas):
+            for t in ('DIA', 'NOITE'):
+                esc.append([100 + CAVALOS.index(p) if t == 'DIA' else None, 'CIDADE EXEMPLO', p if t == 'DIA' else None, hora(t, j), t,
+                            FIXOS[p][0 if t == 'DIA' else 1]] + ['FOLGA' if folga(p, t, x) else 'X' for x in dias])
+        for t in ('DIA', 'NOITE'):
+            esc.append([None, 'CIDADE EXEMPLO', None, ' / '.join(hora(t, j) for j in range(len(placas))), 'FOLG.', FOLGUISTAS[(b, t)]]
+                       + ['X' if any(folga(p, t, x) for p in placas) else 'FOLGA' for x in dias])
+        esc.append([])
+    cabecalho(esc, range(1, 6 + len(dias)))
+    for c in range(7, 7 + len(dias)):
+        esc.cell(1, c).number_format = 'dd/mm'
+    larguras(esc, [9, 16, 11, 22, 8, 30] + [7] * len(dias))
+    esc.freeze_panes = 'G2'
 
     # Listas
     ls = wb.create_sheet('Listas')
