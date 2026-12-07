@@ -22,6 +22,7 @@ Ela foi feita para uso no dia a dia de um setor de tráfego. Por isso aguenta v�
 | **Preenchimento pelo Cadastro** | Escolheu o motorista, a placa e o início da jornada vêm da aba *Cadastro*. O que for digitado à mão é respeitado. |
 | **Frota parada** | Painel com o status de cada caminhão, tempo parado, histórico de paradas e custo estimado. O status pode ser escolhido no próprio Controle (colunas L e M) e as duas abas ficam sincronizadas. Veja **[docs/frota-parada.md](docs/frota-parada.md)**. |
 | **Conferência do turno** | Na troca de turno, um clique mostra os motoristas escalados que faltam lançar, os lançamentos repetidos e os CTe que faltam, com o turno que devia lançar. Os motoristas que faltam podem ser lançados por uma janela. Veja **[docs/conferencia-turno.md](docs/conferencia-turno.md)**. |
+| **Painel do mês** | Um clique monta o resultado do mês: viagens, toneladas e m³ por motorista, placa e horto, horas paradas e custo por tipo e motivo, com gráficos. Funciona também para meses fechados. Veja **[docs/painel-do-mes.md](docs/painel-do-mes.md)**. |
 | **Fechamento do mês** | Um item do menu arquiva o Controle, a Prod. Individual, o Resumo diário e as paradas do mês em abas `Arq. MMM-AAAA …` (ocultas) e deixa o mês seguinte pronto. O total de paradas, horas e custo de cada mês fica na aba *Paradas por mês*. Lançamentos atrasados de um mês já fechado vão para o arquivo certo. |
 | **Importação do SGF** | Cole o relatório do cubo de transporte (Guias de CEM) e a planilha preenche, pela Guia CEM, o início e o fim da descarga, o peso líquido, o volume e a densidade. Também avisa sobre placas e talhões diferentes do SGF. |
 | **Proteção leve** | As colunas automáticas avisam antes de serem editadas, sem travar ninguém. Toda ação fica registrada na aba *Log*. |
@@ -50,7 +51,7 @@ var CONFIG = {
   exigirOrigem: true,
   placasEquivalentes: {},              // { 'RESERVA1A23': 'TITULAR1B45' }
   resumo: { metaCargas: 70, baseVolume: 2500 },
-  modulos: { sgf: true, resumo: true, conferencia: true },
+  modulos: { sgf: true, resumo: true, conferencia: true, painel: true },
   // ...nomes das abas, opções das listas, formato de placa
 };
 ```
@@ -74,6 +75,7 @@ Veja todas as opções em **[docs/personalizacao.md](docs/personalizacao.md)**.
 | **Paradas por mês** | Script | Total de cada mês fechado: paradas, horas, custo, caminhão mais parado. |
 | **Escala** | Você (ou outra planilha ligada) | Escala dos motoristas, lida pela Conferência do turno. |
 | **Conferência do Turno** | Script | Pendências da troca de turno, refeitas a cada conferência. |
+| **Painel do Mês** | Script | Resultado do mês por motorista, placa, horto e motivo de parada, refeito a cada clique. |
 | **Log** | Script | Registro de tudo que o script fez. |
 | **Importação SGF** | Você cola, o script lê e limpa | Área de colagem do relatório do SGF. |
 
@@ -96,6 +98,7 @@ src/30_backup.gs         backup e restauração de Pagar/Observação
 src/40_virada.gs         fechamento do mês
 src/45_paradas.gs        frota parada, histórico e preenchimento pelo Cadastro
 src/47_conferencia.gs    conferência do turno e escala dos motoristas
+src/48_painel.gs         painel do mês
 src/50_sgf.gs            leitura do cubo do SGF e cruzamento por Guia CEM
 src/60_listas.gs         listas suspensas
 src/70_cadastros.gs      cadastro de motorista, placa e origem

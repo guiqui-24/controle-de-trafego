@@ -37,7 +37,8 @@ var CONFIG = {
   modulos: {
     sgf: true,
     resumo: true,
-    conferencia: true
+    conferencia: true,
+    painel: true
   },
 
   limiteRestaurarNoLugar: 20,
