@@ -4,6 +4,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [2.2.0] - 2026-12-07
+
+### Incluído
+- Módulo **Painel do mês** (menu > Painel do mês), que só roda ao clicar:
+  - aba *Painel do Mês* com cartões e tabelas por motorista, placa, horto, tipo e motivo de parada e dia, e cinco gráficos;
+  - lê as abas atuais e as abas `Arq. MMM-AAAA` do mês escolhido, sem alterar nenhuma outra aba;
+  - configuração no objeto `PAINEL` e `modulos.painel` no `CONFIG`.
+
 ## [2.1.0] - 2026-12-07
 
 ### Incluído

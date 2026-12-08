@@ -82,6 +82,7 @@ class Faixa {
   setBorder() { return this; }
   merge() { this.aba.mesclas.push(`${this.r},${this.c},${this.nr},${this.nc}`); return this; }
   breakApart() { return this; }
+  clearDataValidations() { return this; }
   clear() { return this.clearContent(); }
   applyRowBanding() { const b = { setHeaderRowColor: () => b, setFirstRowColor: () => b, setSecondRowColor: () => b, remove: () => {} }; this.aba.bandas.push(b); return b; }
   copyTo() { return this; }
@@ -113,6 +114,7 @@ class Aba {
     this.mesclas = [];
     this.bandas = [];
     this.regrasCond = [];
+    this.graficos = [];
   }
   getName() { return this.nome; }
   getParent() { return this.planilha; }
@@ -164,6 +166,15 @@ class Aba {
   setRowHeight() { return this; }
   setHiddenGridlines() { return this; }
   setRowHeights() { return this; }
+  getCharts() { return this.graficos.slice(); }
+  removeChart(g) { this.graficos.splice(this.graficos.indexOf(g), 1); }
+  insertChart(g) { this.graficos.push(g); }
+  newChart() {
+    const g = { faixas: [], opcoes: {} };
+    const b = { setChartType: (t) => { g.tipo = t; return b; }, setNumHeaders: () => b, setPosition: (l, c) => { g.linha = l; g.col = c; return b; },
+      setOption: (k, v) => { g.opcoes[k] = v; return b; }, addRange: (f) => { g.faixas.push(f); return b; }, build: () => g };
+    return b;
+  }
   getBandings() { return this.bandas.splice(0); }
   insertRowsBefore(pos, n) { this.d.splice(pos - 1, 0, ...Array.from({ length: n }, () => [])); this.maxRows += n; return this; }
   getConditionalFormatRules() { return this.regrasCond.slice(); }
@@ -292,6 +303,7 @@ function carregarScript(planilha, opcoes = {}) {
       BooleanCriteria: { CUSTOM_FORMULA: 'CUSTOM_FORMULA' },
       newRichTextValue: textoRico
     },
+    Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN', PIE: 'PIE' } },
     Utilities: { formatDate: formatarData, parseDate: (s) => new Date(s + 'T00:00:00') },
     PropertiesService: { getDocumentProperties: () => propriedades },
     HtmlService: { createHtmlOutput: (h) => { const o = { html: h, setWidth: () => o, setHeight: () => o }; return o; } },
