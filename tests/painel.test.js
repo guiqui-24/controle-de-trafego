@@ -113,6 +113,9 @@ test('monta a aba pelo menu sem alterar as outras abas', () => {
   assert.ok(textos.includes('ANA PEREIRA SOUZA'));
   assert.ok(textos.includes('Aguardando nota'));
   assert.equal(painel.getCharts().length, 5);
+  assert.equal(painel.d[2][0], 'VIAGENS');
+  assert.equal(typeof painel.d[3][0], 'number');
+  assert.ok(painel.mesclas.includes('3,1,1,2') && painel.mesclas.includes('4,1,1,2'));
   c.ui.responder('12/2026');
   c.g.painelDoMes();
   assert.equal(c.ss.getSheets().filter((a) => a.getName() === 'Painel do Mês').length, 1);

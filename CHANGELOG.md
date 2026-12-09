@@ -4,6 +4,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [2.2.1] - 2026-12-09
+
+### Alterado
+- Os módulos Frota parada, Conferência do turno e Painel do mês passam a usar as funções comuns de `01_util.gs` (texto, data, placa, distância entre nomes, pergunta, registro de erro) em vez de cópias próprias.
+- Novas funções comuns: `placaLimpa_`, `colunaQueComeca_` e `desenharCartao_` (cartões da Frota Parada e do Painel do mês).
+- Nenhuma mudança de comportamento ou de visual.
+
 ## [2.2.0] - 2026-12-07
 
 ### Incluído

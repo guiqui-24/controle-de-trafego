@@ -42,14 +42,12 @@ function conferirTurnoAgora() {
       ui.alert('Conferência do turno', t, ui.ButtonSet.OK);
     }
   } catch (err) {
-    cfLogErro_(err);
+    logErro_(err);
     ui.alert('Não foi possível conferir', String(err && err.message ? err.message : err), ui.ButtonSet.OK);
   }
 }
 
 function cfLog_(obs) { try { log_('(conferência)', '', '', '', obs); } catch (e) { } }
-
-function cfLogErro_(err) { try { logErro_(err); } catch (e) { } }
 
 function cfHH_(h) { return (h < 10 ? '0' : '') + h + ':00'; }
 
@@ -201,7 +199,7 @@ function cfAbaEscala_(ss) {
     try {
       var sh = achar(SpreadsheetApp.openById(id));
       if (sh) return sh;
-    } catch (e) { cfLogErro_(e); }
+    } catch (e) { logErro_(e); }
   }
   return achar(ss);
 }
@@ -226,7 +224,7 @@ function cfLerEscala_(ss, dias) {
   var topo = sh.getRange(1, 1, Math.min(6, nl), nc).getValues(), r0 = -1, c = {};
   for (var i = 0; i < topo.length && r0 < 0; i++) {
     var cab = topo[i].map(normTxt_);
-    var achar = function (t) { for (var k = 0; k < cab.length; k++) if (cab[k].indexOf(t) === 0) return k; return -1; };
+    var achar = function (t) { return colunaQueComeca_(cab, t); };
     if (achar('MOTORISTA') >= 0 && achar('HORARIO') >= 0) {
       r0 = i; c = { placa: achar('PLACA'), hora: achar('HORARIO'), mot: achar('MOTORISTA') };
     }
@@ -371,7 +369,7 @@ function cfMotoristasFaltando_(ss, lc, agora, tz) {
   var atual = cfTurno_(agora, tz), anterior = cfTurnoAnterior_(atual, tz), frota = cfFrotaAtual_(ss);
   var dias = [anterior.diaIni, anterior.diaFim, atual.diaIni, atual.diaFim].filter(function (d, i, a) { return a.indexOf(d) === i; });
   var esc = null;
-  try { esc = cfLerEscala_(ss, dias); } catch (e) { cfLogErro_(e); }
+  try { esc = cfLerEscala_(ss, dias); } catch (e) { logErro_(e); }
   if (!esc) throw new Error('A escala dos motoristas não está ligada. Use o ' + menu_('Conferência do turno > Ligar a planilha da escala') + ' e cole o link da planilha da escala, ou crie uma aba "' + CONFERENCIA.escalaAba + '" nesta planilha.');
   if (!dias.some(function (d) { return esc.temDia[d]; })) throw new Error('A escala "' + esc.fonte + '" não tem as colunas de ' + dias.join(', ') + '. Atualize a escala.');
   var nomes = cfNomesLista_(ss);
@@ -424,7 +422,7 @@ function cfGerar_() {
   var resumo = todos.length + ' pendência(s)' + (partes.length ? ': ' + partes.join(' · ') : '') +
     (todos.length ? ' · ' + doAnterior + ' do turno ' + anterior.nome : '');
   cfEscreverAba_(ss, tz, agora, atual, anterior, resumo, todos);
-  try { cfLimparMarcas_(lc.sh); } catch (e) { cfLogErro_(e); }
+  try { cfLimparMarcas_(lc.sh); } catch (e) { logErro_(e); }
   cfLog_('Turno ' + anterior.rotulo + ' → ' + atual.rotulo + ' · ' + resumo);
   return { total: todos.length, resumo: resumo, motoristas: mot };
 }
@@ -584,12 +582,12 @@ function lancarMotoristasFaltando(escolhas) {
       var linhas = [];
       for (var i = 0; i < novas.length; i++) linhas.push(r1 + i);
       log_(ABA.CTRL, 'A' + r1 + ':F' + (r1 + novas.length - 1), '', criadas.join(' | '), 'Lançados pela Conferência do turno');
-      try { if (typeof trazerStatusDaPlaca_ === 'function') trazerStatusDaPlaca_(ss, ctrl, linhas); } catch (e2) { cfLogErro_(e2); }
+      try { if (typeof trazerStatusDaPlaca_ === 'function') trazerStatusDaPlaca_(ss, ctrl, linhas); } catch (e2) { logErro_(e2); }
     }
   } finally {
     lock.releaseLock();
   }
-  if (criadas.length) { try { sincronizar_(); } catch (e3) { cfLogErro_(e3); } }
+  if (criadas.length) { try { sincronizar_(); } catch (e3) { logErro_(e3); } }
   var msg = criadas.length ? criadas.length + ' linha(s) criada(s) no fim do Controle.' : 'Nenhuma linha criada.';
   if (pulados.length) msg += ' Não lançados: ' + pulados.join(', ') + '.';
   return msg;

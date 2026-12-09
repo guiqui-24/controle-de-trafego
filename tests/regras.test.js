@@ -23,6 +23,10 @@ test('normalizações de texto, placa, viagem, Pagar e talhão', () => {
   assert.equal(g.numBr_('45,8'), 45.8);
   assert.ok(g.parecido_('JOAO DA SILVA', 'JOAO SILVA'));
   assert.ok(!g.parecido_('ANA PEREIRA SOUZA', 'FABIO GOMES DIAS'));
+  assert.equal(g.placaLimpa_(' abc-1d23 '), 'ABC1D23');
+  assert.equal(g.placaLimpa_('PÁTIO'), 'PATIO');
+  assert.equal(g.colunaQueComeca_(['DATA', 'PLACA (CAVALO)', 'PLACA'], 'PLACA'), 1);
+  assert.equal(g.colunaQueComeca_(['DATA'], 'PLACA'), -1);
 });
 
 test('lançamentos corretos ficam OK', () => {

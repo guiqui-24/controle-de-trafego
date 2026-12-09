@@ -7,7 +7,6 @@ var PAINEL = {
 };
 
 var PM_ABAS = { ctrl: CONFIG.abas.controle, ind: CONFIG.abas.individual, frota: PARADAS.abas.painel, hist: PARADAS.abas.historico };
-var PM_MESES = MESES;
 
 var PM_COR = {
   marinho: '#1F3864', marinhoClaro: '#E8EAF6', laranja: '#EF6C00', laranjaClaro: '#FFF3E0', verde: '#2E7D32', verdeClaro: '#E8F5E9',
@@ -19,17 +18,9 @@ function adicionarMenuPainel_(menu) {
   return menu.addSeparator().addItem('📅 Painel do mês', 'painelDoMes');
 }
 
-function pmNorm_(v) {
-  return String(v === null || v === undefined ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toUpperCase().replace(/\s+/g, ' ').trim();
-}
-function pmTxt_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
-function pmEhData_(d) { return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime()); }
-function pmPlaca_(v) { return pmNorm_(v).replace(/[\s-]/g, ''); }
-
 function pmData_(v) {
-  if (pmEhData_(v)) return v;
-  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(pmTxt_(v));
+  if (isDate_(v)) return v;
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(txt_(v));
   if (!m) return null;
   var a = Number(m[3]); if (a < 100) a += 2000;
   var d = new Date(a, Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0));
@@ -38,7 +29,7 @@ function pmData_(v) {
 
 function pmNum_(v) {
   if (typeof v === 'number') return isFinite(v) ? v : 0;
-  var s = pmTxt_(v).replace(/[^\d,.\-]/g, '');
+  var s = txt_(v).replace(/[^\d,.\-]/g, '');
   if (!s) return 0;
   if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
   var n = Number(s);
@@ -46,7 +37,7 @@ function pmNum_(v) {
 }
 
 function pmCol_(cab, re, padrao) {
-  for (var i = 0; i < cab.length; i++) if (re.test(pmNorm_(cab[i]))) return i;
+  for (var i = 0; i < cab.length; i++) if (re.test(normTxt_(cab[i]))) return i;
   return padrao === undefined ? -1 : padrao;
 }
 function pmVal_(r, i) { return i >= 0 && i < r.length ? r[i] : ''; }
@@ -59,7 +50,7 @@ function pmGrupo_(mapa, chave, rotulo, novo) {
 }
 
 function pmAgregar_(e) {
-  var semViagem = (e.semViagem || []).map(pmNorm_), custoHora = Number(e.custoHora) || 0;
+  var semViagem = (e.semViagem || []).map(normTxt_), custoHora = Number(e.custoHora) || 0;
   var mot = {}, placa = {}, horto = {}, dia = {}, tipo = {}, motivo = {};
   var t = { viagens: 0, lancamentos: 0, peso: 0, vol: 0, semSgf: 0, paradas: 0, horas: 0, custo: 0, abertas: 0, motoristas: 0, placas: 0, pagarSim: 0 };
   var novoMot = function () { return { dias: {}, viagens: 0, v1: 0, v2: 0, peso: 0, vol: 0, pagar: 0 }; };
@@ -74,19 +65,19 @@ function pmAgregar_(e) {
     tab.linhas.forEach(function (r) {
       var d = pmData_(pmVal_(r, iD));
       if (!d || e.chaveMes(d) !== e.chave) return;
-      var nome = pmTxt_(pmVal_(r, iM)), pl = pmPlaca_(pmVal_(r, iP));
+      var nome = txt_(pmVal_(r, iM)), pl = placaLimpa_(pmVal_(r, iP));
       if (!nome && !pl) return;
-      var org = pmTxt_(pmVal_(r, iO)), kd = e.chaveDia(d), peso = pmNum_(pmVal_(r, iPeso)), vol = pmNum_(pmVal_(r, iVol));
+      var org = txt_(pmVal_(r, iO)), kd = e.chaveDia(d), peso = pmNum_(pmVal_(r, iPeso)), vol = pmNum_(pmVal_(r, iVol));
       t.lancamentos++;
-      var m = nome ? pmGrupo_(mot, pmNorm_(nome), nome, novoMot) : null;
+      var m = nome ? pmGrupo_(mot, normTxt_(nome), nome, novoMot) : null;
       if (m) m.dias[kd] = true;
-      if (semViagem.indexOf(pmNorm_(org)) >= 0) return;
-      var vg = pmNorm_(pmVal_(r, iV));
+      if (semViagem.indexOf(normTxt_(org)) >= 0) return;
+      var vg = normTxt_(pmVal_(r, iV));
       t.viagens++; t.peso += peso; t.vol += vol;
       if (!(peso > 0)) t.semSgf++;
       if (m) { m.viagens++; m.peso += peso; m.vol += vol; if (/^1/.test(vg)) m.v1++; else if (/^2/.test(vg)) m.v2++; }
-      if (pl) { var p = pmGrupo_(placa, pl, pl, novaPlaca); p.viagens++; p.peso += peso; p.vol += vol; if (nome) p.mots[pmNorm_(nome)] = true; }
-      var h = pmGrupo_(horto, pmNorm_(org) || '(SEM ORIGEM)', org || '(sem origem)', novoHorto); h.viagens++; h.peso += peso; h.vol += vol;
+      if (pl) { var p = pmGrupo_(placa, pl, pl, novaPlaca); p.viagens++; p.peso += peso; p.vol += vol; if (nome) p.mots[normTxt_(nome)] = true; }
+      var h = pmGrupo_(horto, normTxt_(org) || '(SEM ORIGEM)', org || '(sem origem)', novoHorto); h.viagens++; h.peso += peso; h.vol += vol;
       var dd = pmGrupo_(dia, kd, d, novoDia); dd.viagens++; dd.peso += peso; dd.vol += vol;
     });
   });
@@ -95,19 +86,19 @@ function pmAgregar_(e) {
     var c = tab.cab, iD = pmCol_(c, /^DATA\b/, 0), iM = pmCol_(c, /^MOTORISTA/), iPg = pmCol_(c, /^PAGAR/);
     if (iM < 0 || iPg < 0) return;
     tab.linhas.forEach(function (r) {
-      var d = pmData_(pmVal_(r, iD)), nome = pmTxt_(pmVal_(r, iM));
+      var d = pmData_(pmVal_(r, iD)), nome = txt_(pmVal_(r, iM));
       if (!d || !nome || e.chaveMes(d) !== e.chave) return;
-      var pg = pmNorm_(pmVal_(r, iPg));
+      var pg = normTxt_(pmVal_(r, iPg));
       if (pg !== 'SIM' && pg !== 'S') return;
-      pmGrupo_(mot, pmNorm_(nome), nome, novoMot).pagar++;
+      pmGrupo_(mot, normTxt_(nome), nome, novoMot).pagar++;
       t.pagarSim++;
     });
   });
 
   var somarParada = function (pl, tp, mtv, horas, custo, quando) {
     t.paradas++; t.horas += horas; t.custo += custo;
-    var a = pmGrupo_(tipo, pmNorm_(tp) || '(SEM TIPO)', tp || '(sem tipo)', novaParada); a.paradas++; a.horas += horas; a.custo += custo;
-    var b = pmGrupo_(motivo, pmNorm_(mtv) || '(SEM MOTIVO)', mtv || '(sem motivo)', novaParada); b.paradas++; b.horas += horas; b.custo += custo;
+    var a = pmGrupo_(tipo, normTxt_(tp) || '(SEM TIPO)', tp || '(sem tipo)', novaParada); a.paradas++; a.horas += horas; a.custo += custo;
+    var b = pmGrupo_(motivo, normTxt_(mtv) || '(SEM MOTIVO)', mtv || '(sem motivo)', novaParada); b.paradas++; b.horas += horas; b.custo += custo;
     if (pl) { var p = pmGrupo_(placa, pl, pl, novaPlaca); p.paradas++; p.horas += horas; p.custo += custo; }
     if (quando) pmGrupo_(dia, e.chaveDia(quando), quando, novoDia).horas += horas;
   };
@@ -123,7 +114,7 @@ function pmAgregar_(e) {
       if (typeof te === 'number' && te > 0) horas = te * 24;
       else if (ini && fim > ini) horas = (fim - ini) / 36e5;
       var cu = pmVal_(r, iC), custo = typeof cu === 'number' && cu > 0 ? cu : horas * custoHora;
-      somarParada(pmPlaca_(pmVal_(r, iP)), pmTxt_(pmVal_(r, iT)), pmTxt_(pmVal_(r, iMo)), horas, custo, fim);
+      somarParada(placaLimpa_(pmVal_(r, iP)), txt_(pmVal_(r, iT)), txt_(pmVal_(r, iMo)), horas, custo, fim);
     });
   });
 
@@ -131,13 +122,13 @@ function pmAgregar_(e) {
     var c = e.frota.cab, iP = pmCol_(c, /^PLACA/), iS = pmCol_(c, /^STATUS/), iI = pmCol_(c, /^INICIO/), iF = pmCol_(c, /^FIM/),
       iMo = pmCol_(c, /^MOTIVO/), iA = pmCol_(c, /ABERTA/);
     e.frota.linhas.forEach(function (r) {
-      var pl = pmPlaca_(pmVal_(r, iP)), ini = pmData_(pmVal_(r, iI));
+      var pl = placaLimpa_(pmVal_(r, iP)), ini = pmData_(pmVal_(r, iI));
       if (!pl || !ini) return;
-      var aberta = iA >= 0 ? pmTxt_(pmVal_(r, iA)) !== '' : !pmData_(pmVal_(r, iF));
+      var aberta = iA >= 0 ? txt_(pmVal_(r, iA)) !== '' : !pmData_(pmVal_(r, iF));
       if (!aberta) return;
       var de = ini < e.inicioMes ? e.inicioMes : ini, horas = Math.max(0, (e.agora - de) / 36e5);
       t.abertas++;
-      somarParada(pl, pmTxt_(pmVal_(r, iS)) || pmTxt_(pmVal_(r, iA)), pmTxt_(pmVal_(r, iMo)) || '(parada em aberto)', horas, horas * custoHora, e.agora);
+      somarParada(pl, txt_(pmVal_(r, iS)) || txt_(pmVal_(r, iA)), txt_(pmVal_(r, iMo)) || '(parada em aberto)', horas, horas * custoHora, e.agora);
     });
   }
 
@@ -194,14 +185,14 @@ function pmLerAba_(ss, nome, linhaCab) {
   var v = sh.getRange(1, 1, sh.getLastRow(), Math.max(sh.getLastColumn(), 1)).getValues(), lc = linhaCab || 1;
   if (linhaCab === 0) {
     lc = 1;
-    for (var i = 0; i < Math.min(v.length, 25); i++) if (v[i].some(function (x) { return pmNorm_(x) === 'PLACA'; })) { lc = i + 1; break; }
+    for (var i = 0; i < Math.min(v.length, 25); i++) if (v[i].some(function (x) { return normTxt_(x) === 'PLACA'; })) { lc = i + 1; break; }
   }
   return { cab: v[lc - 1] || [], linhas: v.slice(lc) };
 }
 
 function pmRotuloArq_(chave) {
   var p = chave.split('-');
-  return PM_MESES[Number(p[1]) - 1].substring(0, 3) + '-' + p[0];
+  return MESES[Number(p[1]) - 1].substring(0, 3) + '-' + p[0];
 }
 
 function pmMesesDisponiveis_(ss, chaveMes) {
@@ -213,13 +204,13 @@ function pmMesesDisponiveis_(ss, chaveMes) {
   ss.getSheets().forEach(function (sh) {
     var m = /^Arq\. ([A-ZÇ]{3})-(\d{4}) Controle$/.exec(sh.getName());
     if (!m) return;
-    for (var i = 0; i < 12; i++) if (PM_MESES[i].substring(0, 3) === m[1]) meses[m[2] + '-' + (i < 9 ? '0' : '') + (i + 1)] = true;
+    for (var i = 0; i < 12; i++) if (MESES[i].substring(0, 3) === m[1]) meses[m[2] + '-' + (i < 9 ? '0' : '') + (i + 1)] = true;
   });
   return Object.keys(meses).sort();
 }
 
 function pmMesDigitado_(txt, atual) {
-  var s = pmNorm_(txt);
+  var s = normTxt_(txt);
   if (!s) return atual;
   var m = /^(\d{1,2})\s*[\/\-.]\s*(\d{2}|\d{4})$/.exec(s);
   if (m) {
@@ -228,7 +219,7 @@ function pmMesDigitado_(txt, atual) {
     return null;
   }
   for (var i = 0; i < 12; i++) {
-    var nome = pmNorm_(PM_MESES[i]), r = new RegExp('^(' + nome + '|' + nome.substring(0, 3) + ')\\b\\s*[\\/\\-]?\\s*(\\d{4})?$').exec(s);
+    var nome = normTxt_(MESES[i]), r = new RegExp('^(' + nome + '|' + nome.substring(0, 3) + ')\\b\\s*[\\/\\-]?\\s*(\\d{4})?$').exec(s);
     if (r) return (r[2] || atual.split('-')[0]) + '-' + (i < 9 ? '0' : '') + (i + 1);
   }
   return null;
@@ -256,13 +247,9 @@ function painelDoMes() {
       ss.toast(t.viagens + ' viagem(ns), ' + pmRedondo_(t.peso, 1) + ' t, ' + t.paradas + ' parada(s).', 'Painel de ' + pmFormatarMes_(chave), 8);
     }
   } catch (err) {
-    pmLogErro_(err);
+    logErro_(err);
     ui.alert('Não foi possível montar o painel', String(err && err.message ? err.message : err), ui.ButtonSet.OK);
   }
-}
-
-function pmLogErro_(err) {
-  try { logErro_(err); } catch (e) { }
 }
 
 function pmGerar_(ss, chave, agora) {
@@ -302,12 +289,7 @@ function pmGarantirLinhas_(sh, n) {
 }
 
 function pmCartao_(sh, linha, col, titulo, valor, formato, cor, corClara) {
-  sh.getRange(linha, col, 1, 2).merge().setValue(titulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold')
-    .setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  var v = sh.getRange(linha + 1, col, 1, 2).merge().setValue(valor).setBackground(corClara).setFontColor(cor).setFontWeight('bold')
-    .setFontSize(20).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  if (formato) v.setNumberFormat(formato);
-  sh.getRange(linha, col, 2, 2).setBorder(true, true, true, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
+  desenharCartao_(sh, linha, col, 2, titulo, cor, corClara, { tamanho: 20, meio: true, formato: formato }).setValue(valor);
 }
 
 function pmSecao_(sh, linha, titulo, cab, linhas, formatos, total, cor, vazio) {
@@ -365,7 +347,7 @@ function pmEscrever_(ss, chave, agora, tz, d, custoHora) {
   sh.setRowHeights(1, sh.getMaxRows(), 21);
   sh.getRange(1, 1, sh.getMaxRows(), 20).setFontFamily('Arial').setVerticalAlignment('middle');
 
-  sh.getRange(1, 1, 1, nc).merge().setValue('📅   PAINEL DO MÊS  ·  ' + PM_MESES[Number(p[1]) - 1] + ' / ' + p[0])
+  sh.getRange(1, 1, 1, nc).merge().setValue('📅   PAINEL DO MÊS  ·  ' + MESES[Number(p[1]) - 1] + ' / ' + p[0])
     .setBackground(C.marinho).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(16).setHorizontalAlignment('center');
   sh.setRowHeight(1, 42);
   sh.getRange(2, 1, 1, nc).merge().setValue('Gerado em ' + Utilities.formatDate(agora, tz, 'dd/MM/yyyy HH:mm') +
