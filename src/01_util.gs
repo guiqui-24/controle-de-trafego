@@ -9,6 +9,8 @@ function normPlaca_(s) {
   return n === normTxt_(PATIO).replace(/\s+/g, '') ? PATIO : n;
 }
 
+function placaLimpa_(s) { return normTxt_(s).replace(/[\s-]/g, ''); }
+
 function normViagem_(s) {
   var n = normTxt_(s);
   if (n === '') return '';
@@ -64,6 +66,11 @@ function mesmaPlaca_(a, b) {
   return eq[a] === b || eq[b] === a;
 }
 
+function colunaQueComeca_(cab, inicio) {
+  for (var i = 0; i < cab.length; i++) if (cab[i].indexOf(inicio) === 0) return i;
+  return -1;
+}
+
 function menu_(item) { return 'menu ' + CONFIG.nomeMenu + ' > ' + item; }
 
 function numBr_(v) {
@@ -94,3 +101,15 @@ function logErro_(err) {
 }
 
 function toast_(msg) { SpreadsheetApp.getActive().toast(msg, CONFIG.nomeMenu, 8); }
+
+function desenharCartao_(sh, linha, col, ncols, titulo, cor, corClara, op) {
+  op = op || {};
+  var t = sh.getRange(linha, col, 1, ncols).merge().setValue(titulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold')
+    .setFontSize(9).setHorizontalAlignment('center');
+  var v = sh.getRange(linha + 1, col, 1, ncols).merge().setBackground(corClara).setFontColor(cor).setFontWeight('bold')
+    .setFontSize(op.tamanho || 24).setHorizontalAlignment('center');
+  if (op.meio) { t.setVerticalAlignment('middle'); v.setVerticalAlignment('middle'); }
+  if (op.formato) v.setNumberFormat(op.formato);
+  sh.getRange(linha, col, 2, ncols).setBorder(true, true, true, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
+  return v;
+}

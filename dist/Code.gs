@@ -99,6 +99,8 @@ function normPlaca_(s) {
   return n === normTxt_(PATIO).replace(/\s+/g, '') ? PATIO : n;
 }
 
+function placaLimpa_(s) { return normTxt_(s).replace(/[\s-]/g, ''); }
+
 function normViagem_(s) {
   var n = normTxt_(s);
   if (n === '') return '';
@@ -154,6 +156,11 @@ function mesmaPlaca_(a, b) {
   return eq[a] === b || eq[b] === a;
 }
 
+function colunaQueComeca_(cab, inicio) {
+  for (var i = 0; i < cab.length; i++) if (cab[i].indexOf(inicio) === 0) return i;
+  return -1;
+}
+
 function menu_(item) { return 'menu ' + CONFIG.nomeMenu + ' > ' + item; }
 
 function numBr_(v) {
@@ -184,6 +191,18 @@ function logErro_(err) {
 }
 
 function toast_(msg) { SpreadsheetApp.getActive().toast(msg, CONFIG.nomeMenu, 8); }
+
+function desenharCartao_(sh, linha, col, ncols, titulo, cor, corClara, op) {
+  op = op || {};
+  var t = sh.getRange(linha, col, 1, ncols).merge().setValue(titulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold')
+    .setFontSize(9).setHorizontalAlignment('center');
+  var v = sh.getRange(linha + 1, col, 1, ncols).merge().setBackground(corClara).setFontColor(cor).setFontWeight('bold')
+    .setFontSize(op.tamanho || 24).setHorizontalAlignment('center');
+  if (op.meio) { t.setVerticalAlignment('middle'); v.setVerticalAlignment('middle'); }
+  if (op.formato) v.setNumberFormat(op.formato);
+  sh.getRange(linha, col, 2, ncols).setBorder(true, true, true, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
+  return v;
+}
 
 function processarControle_(rows, ctx) {
   var n = rows.length, info = new Array(n), grupos = {}, ordem = [];
@@ -897,12 +916,6 @@ function colunasStatus_() {
   return 'colunas ' + String.fromCharCode(64 + c) + ' e ' + String.fromCharCode(65 + c);
 }
 
-function pNorm_(v) {
-  return String(v === null || v === undefined ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase().replace(/\s+/g, ' ').trim();
-}
-function pTxt_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
-function pData_(d) { return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime()); }
 function pDataHora_(d) {
   var z = function (n) { return (n < 10 ? '0' : '') + n; };
   return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
@@ -917,17 +930,11 @@ function pLogErro_(err) {
   try { pLog_('(erro)', '', '', '', String(err && err.stack ? err.stack : err)); } catch (x) { }
 }
 
-function pPerguntar_(titulo, texto) {
-  var ui = SpreadsheetApp.getUi(), resp = ui.prompt(titulo, texto, ui.ButtonSet.OK_CANCEL);
-  return resp.getSelectedButton() === ui.Button.OK ? resp.getResponseText() : null;
-}
-
 function placasDaListas_(ss) {
   var sh = ss.getSheetByName(PARADAS.abas.listas);
   if (!sh) return [];
-  var cab = sh.getRange(1, 1, 1, sh.getLastColumn() || 1).getValues()[0], col = -1;
-  for (var i = 0; i < cab.length; i++) if (pNorm_(cab[i]).indexOf('PLACA') === 0) { col = i + 1; break; }
-  if (col < 0) return [];
+  var cab = sh.getRange(1, 1, 1, sh.getLastColumn() || 1).getValues()[0].map(normTxt_), col = colunaQueComeca_(cab, 'PLACA') + 1;
+  if (col < 1) return [];
   return sh.getRange(2, col, Math.max(sh.getMaxRows() - 1, 1), 1).getValues()
     .map(function (r) { return placaLimpa_(r[0]); })
     .filter(function (p) { return /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p); });
@@ -936,16 +943,16 @@ function placasDaListas_(ss) {
 function tabelaStatus_(linhas) {
   var t = {};
   (linhas || []).forEach(function (r) {
-    var nome = pTxt_(r[0]);
+    var nome = txt_(r[0]);
     if (!nome) return;
-    t[pNorm_(nome)] = { nome: nome, parada: /^S/.test(pNorm_(r[1])) };
+    t[normTxt_(nome)] = { nome: nome, parada: /^S/.test(normTxt_(r[1])) };
   });
   return t;
 }
 
 function transicaoParada_(aberta, novo, tabela) {
-  var a = pNorm_(aberta), n = pNorm_(novo), info = tabela[n];
-  var r = { fechar: false, abrir: false, desconhecido: n !== '' && !info, nome: info ? info.nome : pTxt_(novo) };
+  var a = normTxt_(aberta), n = normTxt_(novo), info = tabela[n];
+  var r = { fechar: false, abrir: false, desconhecido: n !== '' && !info, nome: info ? info.nome : txt_(novo) };
   if (a && a === n) return r;
   r.fechar = a !== '';
   r.abrir = !!(info && info.parada);
@@ -967,7 +974,7 @@ function proximoIdParada_(ids, prefixo) {
 }
 
 function duracaoDias_(ini, fim) {
-  if (!pData_(ini) || !pData_(fim)) return '';
+  if (!isDate_(ini) || !isDate_(fim)) return '';
   return Math.max(0, (fim.getTime() - ini.getTime()) / 86400000);
 }
 
@@ -982,13 +989,11 @@ function linhaHistorico_(id, agora, p) {
 }
 
 function dataHoraBr_(v) {
-  if (pData_(v)) return v;
+  if (isDate_(v)) return v;
   var m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (!m) return null;
   return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
 }
-
-function placaLimpa_(v) { return pNorm_(v).replace(/[\s-]/g, ''); }
 
 function virgulaParaPontoVirgula_(f) {
   var out = '', aspas = false;
@@ -1047,8 +1052,8 @@ function aplicarStatus_(ss, painel, r1, r2, agora) {
     if (!t.fechar && !t.abrir) return;
     mudou = true;
     if (t.fechar) {
-      hist.push({ prefixo: prefixo, placa: placa, tipo: pTxt_(r[PC.ABERTA - 1]), inicio: dataHoraBr_(r[PC.INI - 1]), fim: agora,
-        motivo: pTxt_(r[PC.MOTIVO - 1]) || PARADAS.motivoVazio, obs: pTxt_(r[PC.OBS - 1]) });
+      hist.push({ prefixo: prefixo, placa: placa, tipo: txt_(r[PC.ABERTA - 1]), inicio: dataHoraBr_(r[PC.INI - 1]), fim: agora,
+        motivo: txt_(r[PC.MOTIVO - 1]) || PARADAS.motivoVazio, obs: txt_(r[PC.OBS - 1]) });
       datas[i][1] = agora;
       textos[i] = ['', ''];
       abertas[i] = [''];
@@ -1092,7 +1097,7 @@ function formatarLinhasHistorico_(sh, r, n) {
 
 function ultimaLinhaCom_(sh, col) {
   var v = sh.getRange(1, col, sh.getMaxRows(), 1).getValues();
-  for (var i = v.length - 1; i >= 0; i--) if (pTxt_(v[i][0]) !== '') return i + 1;
+  for (var i = v.length - 1; i >= 0; i--) if (txt_(v[i][0]) !== '') return i + 1;
   return 1;
 }
 
@@ -1123,8 +1128,8 @@ function prepararTabelaStatus_(ss) {
   if (!sh) throw new Error('Aba ' + PARADAS.abas.listas + ' não encontrada.');
   var cab = sh.getRange(1, c, 1, 2).getValues()[0];
   var corpo = sh.getRange(2, c, Math.max(sh.getMaxRows() - 1, 1), 2).getValues();
-  var vazia = corpo.every(function (r) { return pTxt_(r[0]) === '' && pTxt_(r[1]) === ''; });
-  if (pTxt_(cab[0]) !== '' && pNorm_(cab[0]).indexOf('STATUS') !== 0) {
+  var vazia = corpo.every(function (r) { return txt_(r[0]) === '' && txt_(r[1]) === ''; });
+  if (txt_(cab[0]) !== '' && normTxt_(cab[0]).indexOf('STATUS') !== 0) {
     throw new Error('As ' + colunasStatus_() + ' da aba ' + PARADAS.abas.listas +
       ' já têm outra coisa ("' + cab[0] + '"). Mude PARADAS.colStatusListas no código para colunas livres.');
   }
@@ -1140,7 +1145,7 @@ function prepararTabelaStatus_(ss) {
 }
 
 function abrirEspacoParaPainel_(sh) {
-  if (PAR_LIN_CAB <= 1 || pNorm_(sh.getRange(1, PC.PLACA).getValue()) !== 'PLACA') return false;
+  if (PAR_LIN_CAB <= 1 || normTxt_(sh.getRange(1, PC.PLACA).getValue()) !== 'PLACA') return false;
   var faixa = sh.getRange(1, 11, Math.min(60, sh.getMaxRows()), Math.max(sh.getMaxColumns() - 10, 1));
   faixa.breakApart();
   faixa.clear();
@@ -1208,14 +1213,8 @@ function bordasTabela_(sh) {
 }
 
 function cartao_(sh, linha, col, ncols, titulo, formula, cor, corClara, formato) {
-  var t = sh.getRange(linha, col, 1, ncols), v = sh.getRange(linha + 1, col, 1, ncols);
-  t.merge().setValue(titulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(9)
-    .setHorizontalAlignment('center');
-  v.merge().setBackground(corClara).setFontColor(cor).setFontWeight('bold').setFontSize(24).setHorizontalAlignment('center');
-  if (formato) v.setNumberFormat(formato);
+  desenharCartao_(sh, linha, col, ncols, titulo, cor, corClara, { formato: formato });
   setFormulaLocal_(sh.getRange(linha + 1, col), formula);
-  t.setBorder(true, true, null, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
-  v.setBorder(null, true, true, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
 }
 
 function montarPainelTopo_(sh) {
@@ -1322,43 +1321,31 @@ function adicionarMenuParadas_(menu) {
   return menu.addSeparator().addSubMenu(sub);
 }
 
-function pDist_(a, b) {
-  var m = a.length, n = b.length, d = [], i, j;
-  for (i = 0; i <= m; i++) d[i] = [i];
-  for (j = 1; j <= n; j++) d[0][j] = j;
-  for (i = 1; i <= m; i++) {
-    for (j = 1; j <= n; j++) {
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
-    }
-  }
-  return d[m][n];
-}
-
 function cadastrarStatusFrota() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive();
   var sh = ss.getSheetByName(PARADAS.abas.listas), c = PARADAS.colStatusListas;
-  if (!sh || pNorm_(sh.getRange(1, c).getValue()).indexOf('STATUS') !== 0) {
+  if (!sh || normTxt_(sh.getRange(1, c).getValue()).indexOf('STATUS') !== 0) {
     ui.alert('Rode antes: menu ' + PARADAS.nomeMenu + ' > Frota parada > Configurar.');
     return;
   }
-  var t = pPerguntar_('Cadastrar status da frota', 'Digite o nome do status (ex.: BORRACHARIA, AGUARDANDO PEÇA):');
+  var t = perguntar_('Cadastrar status da frota', 'Digite o nome do status (ex.: BORRACHARIA, AGUARDANDO PEÇA):');
   if (t === null) return;
-  var nome = pTxt_(t).toUpperCase().replace(/\s+/g, ' ');
-  if (pNorm_(nome).length < 3) { ui.alert('Digite um nome com pelo menos 3 letras.'); return; }
-  var tabela = lerTabelaStatus_(ss), chave = pNorm_(nome);
+  var nome = txt_(t).toUpperCase().replace(/\s+/g, ' ');
+  if (normTxt_(nome).length < 3) { ui.alert('Digite um nome com pelo menos 3 letras.'); return; }
+  var tabela = lerTabelaStatus_(ss), chave = normTxt_(nome);
   if (tabela[chave]) {
     ui.alert('Este status já existe: ' + tabela[chave].nome + ' (conta como parada: ' + (tabela[chave].parada ? 'SIM' : 'NÃO') + ').\n\n' +
       'Para mudar o SIM/NÃO, altere na aba ' + PARADAS.abas.listas + ' (' + colunasStatus_() + ').');
     return;
   }
-  var parecidos = Object.keys(tabela).filter(function (k) { return pDist_(k, chave) <= 2; }).map(function (k) { return tabela[k].nome; });
+  var parecidos = Object.keys(tabela).filter(function (k) { return distancia_(k, chave) <= 2; }).map(function (k) { return tabela[k].nome; });
   if (parecidos.length && ui.alert('Status parecido já existe', parecidos.join('\n') + '\n\nÉ outro status mesmo?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   var r = ui.alert('"' + nome + '" conta como parada?',
     'SIM: o caminhão está PARADO. Conta o tempo, aparece em "Parados agora" e vai para o histórico (ex.: MANUTENÇÃO).\n\n' +
     'NÃO: o caminhão está rodando ou disponível (ex.: EM VIAGEM).', ui.ButtonSet.YES_NO);
   if (r !== ui.Button.YES && r !== ui.Button.NO) return;
   var v = sh.getRange(2, c, Math.max(sh.getMaxRows() - 1, 1), 1).getValues(), linha = -1;
-  for (var i = 0; i < v.length; i++) { if (pTxt_(v[i][0]) === '') { linha = i + 2; break; } }
+  for (var i = 0; i < v.length; i++) { if (txt_(v[i][0]) === '') { linha = i + 2; break; } }
   if (linha < 0) { sh.insertRowsAfter(sh.getMaxRows(), 10); linha = v.length + 2; }
   var conta = r === ui.Button.YES ? 'SIM' : 'NÃO';
   sh.getRange(linha, c, 1, 2).setValues([[nome, conta]]);
@@ -1414,11 +1401,11 @@ var CT = { MOT: 2, PLACA: 4, INI: 6, OBS: 11 };
 var NOMES_VAZIOS = ['', 'VAGO', 'SEM FOLGUISTA', '-'];
 var CAB_STATUS_CONTROLE = 'Status da placa (vai para a Frota Parada)';
 
-function nomeCadastro_(v) { var n = pNorm_(v); return NOMES_VAZIOS.indexOf(n) >= 0 ? '' : n; }
+function nomeCadastro_(v) { var n = normTxt_(v); return NOMES_VAZIOS.indexOf(n) >= 0 ? '' : n; }
 
 function hhmm_(v) {
   var h, m;
-  if (pData_(v)) { h = v.getHours(); m = v.getMinutes(); }
+  if (isDate_(v)) { h = v.getHours(); m = v.getMinutes(); }
   else if (typeof v === 'number' && v >= 0 && v < 1) { var t = Math.round(v * 1440); h = Math.floor(t / 60); m = t % 60; }
   else {
     var x = String(v === null || v === undefined ? '' : v).trim().match(/^(\d{1,2}):(\d{2})/);
@@ -1430,13 +1417,13 @@ function hhmm_(v) {
 
 function lerCadastroFrota_(linhas) {
   if (!linhas || linhas.length < 2) return [];
-  var cab = linhas[0].map(pNorm_);
-  var achar = function (txt) { for (var i = 0; i < cab.length; i++) if (cab[i].indexOf(txt) === 0) return i; return -1; };
+  var cab = linhas[0].map(normTxt_);
+  var achar = function (txt) { return colunaQueComeca_(cab, txt); };
   var c = { placa: achar('PLACA'), turno: achar('TURNO'), hora: achar('HORARIO'), fixo: achar('MOTORISTA'), folg: achar('FOLGUISTA') };
   if (c.placa < 0 || c.fixo < 0) return [];
   return linhas.slice(1).map(function (r) {
     return {
-      placa: placaLimpa_(r[c.placa]), turno: c.turno >= 0 ? pTxt_(r[c.turno]) : '',
+      placa: placaLimpa_(r[c.placa]), turno: c.turno >= 0 ? txt_(r[c.turno]) : '',
       horario: c.hora >= 0 && hhmm_(r[c.hora]) ? r[c.hora] : '',
       fixo: nomeCadastro_(r[c.fixo]), folguista: c.folg >= 0 ? nomeCadastro_(r[c.folg]) : ''
     };
@@ -1444,7 +1431,7 @@ function lerCadastroFrota_(linhas) {
 }
 
 function vagasDoMotorista_(cad, mot) {
-  var n = pNorm_(mot);
+  var n = normTxt_(mot);
   if (!n) return { tipo: '', vagas: [] };
   var f = cad.filter(function (x) { return x.fixo === n; });
   if (f.length) return { tipo: 'fixo', vagas: f };
@@ -1528,7 +1515,7 @@ function preencherPeloCadastro_(ss, ctrl, r1, r2, editouMot, editouPlaca, motAnt
   var placas = v.map(function (r) { return [r[CT.PLACA - 1]]; }), inis = v.map(function (r) { return [r[CT.INI - 1]]; });
   var mudouP = false, mudouI = false, avisos = [], linhasPlaca = [];
   v.forEach(function (r, i) {
-    if (!pTxt_(r[CT.MOT - 1])) return;
+    if (!txt_(r[CT.MOT - 1])) return;
     var s = sugestaoCadastro_(cad, { mot: r[CT.MOT - 1], placa: r[CT.PLACA - 1], ini: r[CT.INI - 1] }, motAnterior, editouMot, editouPlaca);
     if ('placa' in s) { placas[i] = [s.placa]; mudouP = true; linhasPlaca.push(r1 + i); }
     if ('ini' in s) { inis[i] = [s.ini]; mudouI = true; }
@@ -1547,20 +1534,20 @@ function cadastroDaPlanilha_(ss) {
 function caminhaoDaLinha_(placa, motorista, motivo, cad) {
   var p = placaLimpa_(placa);
   if (p && p !== 'PATIO' && p !== 'PÁTIO') return { placa: p, origem: 'placa' };
-  var m = pNorm_(motivo).match(/(^|[^A-Z0-9])([A-Z]{3})-?(\d[A-Z0-9]\d{2})(?![A-Z0-9])/);
+  var m = normTxt_(motivo).match(/(^|[^A-Z0-9])([A-Z]{3})-?(\d[A-Z0-9]\d{2})(?![A-Z0-9])/);
   if (m) return { placa: m[2] + m[3], origem: 'motivo' };
-  if (!pTxt_(motorista)) return { placa: '', aviso: 'escolha a placa antes do status.' };
+  if (!txt_(motorista)) return { placa: '', aviso: 'escolha a placa antes do status.' };
   var u = placasUnicas_(vagasDoMotorista_(cad, motorista).vagas);
   if (u.length === 1) return { placa: u[0], origem: 'cadastro' };
-  if (u.length > 1) return { placa: '', aviso: pTxt_(motorista) + ' é folguista de ' + u.join(' e ') + ': escreva a placa no Motivo do status.' };
-  return { placa: '', aviso: pTxt_(motorista) + ' não tem caminhão no Cadastro: escolha a placa ou escreva-a no Motivo do status.' };
+  if (u.length > 1) return { placa: '', aviso: txt_(motorista) + ' é folguista de ' + u.join(' e ') + ': escreva a placa no Motivo do status.' };
+  return { placa: '', aviso: txt_(motorista) + ' não tem caminhão no Cadastro: escolha a placa ou escreva-a no Motivo do status.' };
 }
 
 function refletirNoControle_(ss, placas) {
   var ctrl = ss.getSheetByName(PARADAS.abas.controle), painel = ss.getSheetByName(PARADAS.abas.painel);
   if (!ctrl || !painel || !placas || !placas.length) return 0;
   var cs = PARADAS.colStatusControle, cm = PARADAS.colMotivoControle;
-  if (pNorm_(ctrl.getRange(1, cs).getValue()).indexOf('STATUS DA PLACA') !== 0) return 0;
+  if (normTxt_(ctrl.getRange(1, cs).getValue()).indexOf('STATUS DA PLACA') !== 0) return 0;
   var ult = ctrl.getLastRow();
   if (ult < 2) return 0;
   var alvo = {};
@@ -1568,7 +1555,7 @@ function refletirNoControle_(ss, placas) {
   var v = ctrl.getRange(2, 1, ult - 1, cm).getValues(), cad = cadastroDaPlanilha_(ss), ultima = {};
   for (var i = v.length - 1; i >= 0; i--) {
     var r = v[i];
-    if (!pTxt_(r[CT.MOT - 1]) && !pTxt_(r[CT.PLACA - 1])) continue;
+    if (!txt_(r[CT.MOT - 1]) && !txt_(r[CT.PLACA - 1])) continue;
     var p = caminhaoDaLinha_(r[CT.PLACA - 1], r[CT.MOT - 1], r[cm - 1], cad).placa;
     if (p && alvo[p] && !(p in ultima)) ultima[p] = i;
   }
@@ -1576,7 +1563,7 @@ function refletirNoControle_(ss, placas) {
   Object.keys(ultima).forEach(function (p) {
     var a = atual[p];
     if (!a) return;
-    var i = ultima[p], L = pTxt_(v[i][cs - 1]), M = pTxt_(v[i][cm - 1]);
+    var i = ultima[p], L = txt_(v[i][cs - 1]), M = txt_(v[i][cm - 1]);
     var novoM = a.aberta ? (a.motivo || '') : (L === a.status ? M : '');
     if (L === a.status && M === novoM) return;
     ctrl.getRange(i + 2, cs, 1, 2).setValues([[a.status, novoM]]);
@@ -1590,7 +1577,7 @@ function statusAtualDasPlacas_(painel) {
   if (ult < L1) return m;
   painel.getRange(L1, 1, ult - L1 + 1, PAR_NCOLS).getValues().forEach(function (r) {
     var p = placaLimpa_(r[PC.PLACA - 1]);
-    if (p) m[p] = { status: pTxt_(r[PC.STATUS - 1]), aberta: pTxt_(r[PC.ABERTA - 1]), inicio: r[PC.INI - 1], motivo: pTxt_(r[PC.MOTIVO - 1]) };
+    if (p) m[p] = { status: txt_(r[PC.STATUS - 1]), aberta: txt_(r[PC.ABERTA - 1]), inicio: r[PC.INI - 1], motivo: txt_(r[PC.MOTIVO - 1]) };
   });
   return m;
 }
@@ -1606,11 +1593,11 @@ function trazerStatusDaPlaca_(ss, ctrl, linhas) {
   linhas.forEach(function (l) {
     var i = l - r1, p = caminhaoDaLinha_(placas[i][0], mots[i][0], '', cad).placa;
     var a = atual[p], novo = a ? a.status : '', motivo = a && a.aberta ? a.motivo : '';
-    if (pTxt_(st[i][0]) === novo && pTxt_(st[i][1]) === motivo) return;
+    if (txt_(st[i][0]) === novo && txt_(st[i][1]) === motivo) return;
     st[i] = [novo, motivo];
     mudou = true;
     if (a && a.aberta) {
-      msgs.push('⚠️ ' + p + ' está em ' + a.aberta + (pData_(a.inicio) ? ' desde ' + pDataHora_(a.inicio) : '') + '.');
+      msgs.push('⚠️ ' + p + ' está em ' + a.aberta + (isDate_(a.inicio) ? ' desde ' + pDataHora_(a.inicio) : '') + '.');
     }
   });
   if (mudou) faixa.setValues(st);
@@ -1624,18 +1611,18 @@ function statusPeloControle_(ss, ctrl, r1, r2) {
   var placas = ctrl.getRange(r1, CT.PLACA, n, 1).getValues(), mots = ctrl.getRange(r1, CT.MOT, n, 1).getValues();
   var fMotivo = ctrl.getRange(r1, PARADAS.colMotivoControle, n, 1), motivos = fMotivo.getValues(), motivoMudou = false;
   var status = ctrl.getRange(r1, cs, n, 1).getValues(), msgs = [], porPlaca = {}, ordem = [], cad = null, tabela = lerTabelaStatus_(ss);
-  var contaParada = function (st) { var t = tabela[pNorm_(st)]; return !!(t && t.parada); };
+  var contaParada = function (st) { var t = tabela[normTxt_(st)]; return !!(t && t.parada); };
   for (var i = 0; i < n; i++) {
-    var st = pTxt_(status[i][0]);
+    var st = txt_(status[i][0]);
     if (!st) continue;
-    var mot = pTxt_(motivos[i][0]);
+    var mot = txt_(motivos[i][0]);
     if (cad === null) cad = cadastroDaPlanilha_(ss);
     var cam = caminhaoDaLinha_(placas[i][0], mots[i][0], mot, cad);
     if (!cam.placa) { msgs.push('Linha ' + (r1 + i) + ': ' + cam.aviso); continue; }
     if (!mot && contaParada(st)) { mot = PARADAS.motivoVazio; motivos[i][0] = mot; motivoMudou = true; }
     if (!(cam.placa in porPlaca)) ordem.push(cam.placa);
     porPlaca[cam.placa] = { placa: cam.placa, status: st, motivo: mot,
-      nota: cam.origem === 'cadastro' ? ' (caminhão de ' + pTxt_(mots[i][0]) + ' pelo Cadastro)' : cam.origem === 'motivo' ? ' (placa do Motivo)' : '' };
+      nota: cam.origem === 'cadastro' ? ' (caminhão de ' + txt_(mots[i][0]) + ' pelo Cadastro)' : cam.origem === 'motivo' ? ' (placa do Motivo)' : '' };
   }
   if (motivoMudou) fMotivo.setValues(motivos);
   var pedidos = ordem.map(function (p) { return porPlaca[p]; });
@@ -1657,7 +1644,7 @@ function statusPeloControle_(ss, ctrl, r1, r2) {
       }
       painel.getRange(linha, PC.STATUS).setValue(q.status);
       var res = aplicarStatus_(ss, painel, linha, linha, agora);
-      if (pTxt_(painel.getRange(linha, PC.ABERTA).getValue())) painel.getRange(linha, PC.MOTIVO).setValue(q.motivo);
+      if (txt_(painel.getRange(linha, PC.ABERTA).getValue())) painel.getRange(linha, PC.MOTIVO).setValue(q.motivo);
       if (res.desconhecidos.length) msgs.push('Status "' + q.status + '" não está cadastrado (menu ' + PARADAS.nomeMenu + ' > Frota parada > Cadastrar status).');
       else if (res.mensagens.length) msgs = msgs.concat(res.mensagens.map(function (m) { return m + q.nota; }));
       else msgs.push(q.placa + ': Frota Parada atualizada (' + q.status + ')' + q.nota + '.');
@@ -1678,15 +1665,15 @@ function motivoPeloControle_(ss, ctrl, r1, r2) {
   var fMotivo = ctrl.getRange(r1, cm, n, 1), motivos = fMotivo.getValues(), motivoMudou = false, msgs = [], atualizadas = [];
   var L1 = PAR_LIN_CAB + 1, ult = ultimaLinhaPainel_(painel), onde = {};
   if (ult >= L1) painel.getRange(L1, 1, ult - L1 + 1, PAR_NCOLS).getValues().forEach(function (r, k) {
-    onde[placaLimpa_(r[PC.PLACA - 1])] = { linha: L1 + k, aberta: pTxt_(r[PC.ABERTA - 1]) };
+    onde[placaLimpa_(r[PC.PLACA - 1])] = { linha: L1 + k, aberta: txt_(r[PC.ABERTA - 1]) };
   });
   for (var i = 0; i < n; i++) {
-    var st = pTxt_(status[i][0]), p = caminhaoDaLinha_(placas[i][0], mots[i][0], motivos[i][0], cad).placa;
+    var st = txt_(status[i][0]), p = caminhaoDaLinha_(placas[i][0], mots[i][0], motivos[i][0], cad).placa;
     if (!st || !p) continue;
-    var mot = pTxt_(motivos[i][0]), t = tabela[pNorm_(st)];
+    var mot = txt_(motivos[i][0]), t = tabela[normTxt_(st)];
     if (!mot && t && t.parada) { mot = PARADAS.motivoVazio; motivos[i][0] = mot; motivoMudou = true; }
     var o = onde[p];
-    if (o && o.aberta && pNorm_(o.aberta) === pNorm_(st)) {
+    if (o && o.aberta && normTxt_(o.aberta) === normTxt_(st)) {
       painel.getRange(o.linha, PC.MOTIVO).setValue(mot);
       msgs.push(p + ': motivo atualizado na Frota Parada.');
       atualizadas.push(p);
@@ -1702,8 +1689,8 @@ function prepararColunaStatusControle_(ss) {
   if (!ctrl) return false;
   var c = PARADAS.colStatusControle;
   var tem = function () {
-    return pNorm_(ctrl.getRange(1, c).getValue()).indexOf('STATUS DA PLACA') === 0 &&
-      pNorm_(ctrl.getRange(1, PARADAS.colMotivoControle).getValue()).indexOf('MOTIVO DO STATUS') === 0;
+    return normTxt_(ctrl.getRange(1, c).getValue()).indexOf('STATUS DA PLACA') === 0 &&
+      normTxt_(ctrl.getRange(1, PARADAS.colMotivoControle).getValue()).indexOf('MOTIVO DO STATUS') === 0;
   };
   if (!tem() && typeof sincronizar_ === 'function') sincronizar_();
   if (!tem()) {
@@ -1719,7 +1706,7 @@ function prepararColunaStatusControle_(ss) {
     .setHorizontalAlignment('center').setFontWeight('bold');
   ctrl.setColumnWidth(c, 230);
   var cm = PARADAS.colMotivoControle;
-  if (pNorm_(ctrl.getRange(1, cm).getValue()).indexOf('MOTIVO DO STATUS') === 0) {
+  if (normTxt_(ctrl.getRange(1, cm).getValue()).indexOf('MOTIVO DO STATUS') === 0) {
     ctrl.getRange(1, cm).setBackground(COR.vermelho).setFontColor('#FFFFFF').setWrap(true);
     ctrl.getRange(2, cm, ctrl.getMaxRows() - 1, 1).setDataValidation(null).setWrap(true);
     ctrl.setColumnWidth(cm, 230);
@@ -1742,8 +1729,8 @@ function horas_(dias) { return Math.round((Number(dias) || 0) * 24 * 10) / 10; }
 function totaisDoMes_(linhas) {
   var t = { paradas: 0, dias: 0, custo: 0, porPlaca: {}, porTipo: {} };
   linhas.forEach(function (r) {
-    if (!pTxt_(r[0]) && !pTxt_(r[3])) return;
-    var d = Number(r[8]) || 0, placa = pTxt_(r[3]), tipo = pTxt_(r[4]) || '(sem tipo)';
+    if (!txt_(r[0]) && !txt_(r[3])) return;
+    var d = Number(r[8]) || 0, placa = txt_(r[3]), tipo = txt_(r[4]) || '(sem tipo)';
     t.paradas++;
     t.dias += d;
     t.custo += Number(r[10]) || 0;
@@ -1765,7 +1752,7 @@ function arquivarParadasDoMes_(ss, chave) {
   if (ult < 2) return null;
   var v = hist.getRange(2, 1, ult - 1, HIST_NCOLS).getValues(), mes = [], resto = [];
   v.forEach(function (r) {
-    if (r.every(function (x) { return pTxt_(x) === ''; })) return;
+    if (r.every(function (x) { return txt_(x) === ''; })) return;
     var fim = dataHoraBr_(r[7]);
     if (fim && chaveMes(fim) === chave) mes.push(r); else resto.push(r);
   });
@@ -1803,7 +1790,7 @@ function gravarResumoMensal_(ss, chave, t) {
     [110, 90, 120, 160, 260, 520].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   }
   var rotulo = rotuloMes_(chave), ult = ultimaLinhaCom_(sh, 1), linha = -1;
-  if (ult >= 2) sh.getRange(2, 1, ult - 1, 1).getValues().forEach(function (r, i) { if (pTxt_(r[0]) === rotulo) linha = i + 2; });
+  if (ult >= 2) sh.getRange(2, 1, ult - 1, 1).getValues().forEach(function (r, i) { if (txt_(r[0]) === rotulo) linha = i + 2; });
   if (linha < 0) linha = ult + 1;
   if (linha > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 12);
   sh.getRange(linha, 1, 1, CAB_POR_MES.length).setValues([[rotulo, t.paradas, t.dias, t.custo, t.maisParado, t.tipos]]);
@@ -1919,14 +1906,12 @@ function conferirTurnoAgora() {
       ui.alert('Conferência do turno', t, ui.ButtonSet.OK);
     }
   } catch (err) {
-    cfLogErro_(err);
+    logErro_(err);
     ui.alert('Não foi possível conferir', String(err && err.message ? err.message : err), ui.ButtonSet.OK);
   }
 }
 
 function cfLog_(obs) { try { log_('(conferência)', '', '', '', obs); } catch (e) { } }
-
-function cfLogErro_(err) { try { logErro_(err); } catch (e) { } }
 
 function cfHH_(h) { return (h < 10 ? '0' : '') + h + ':00'; }
 
@@ -2078,7 +2063,7 @@ function cfAbaEscala_(ss) {
     try {
       var sh = achar(SpreadsheetApp.openById(id));
       if (sh) return sh;
-    } catch (e) { cfLogErro_(e); }
+    } catch (e) { logErro_(e); }
   }
   return achar(ss);
 }
@@ -2103,7 +2088,7 @@ function cfLerEscala_(ss, dias) {
   var topo = sh.getRange(1, 1, Math.min(6, nl), nc).getValues(), r0 = -1, c = {};
   for (var i = 0; i < topo.length && r0 < 0; i++) {
     var cab = topo[i].map(normTxt_);
-    var achar = function (t) { for (var k = 0; k < cab.length; k++) if (cab[k].indexOf(t) === 0) return k; return -1; };
+    var achar = function (t) { return colunaQueComeca_(cab, t); };
     if (achar('MOTORISTA') >= 0 && achar('HORARIO') >= 0) {
       r0 = i; c = { placa: achar('PLACA'), hora: achar('HORARIO'), mot: achar('MOTORISTA') };
     }
@@ -2248,7 +2233,7 @@ function cfMotoristasFaltando_(ss, lc, agora, tz) {
   var atual = cfTurno_(agora, tz), anterior = cfTurnoAnterior_(atual, tz), frota = cfFrotaAtual_(ss);
   var dias = [anterior.diaIni, anterior.diaFim, atual.diaIni, atual.diaFim].filter(function (d, i, a) { return a.indexOf(d) === i; });
   var esc = null;
-  try { esc = cfLerEscala_(ss, dias); } catch (e) { cfLogErro_(e); }
+  try { esc = cfLerEscala_(ss, dias); } catch (e) { logErro_(e); }
   if (!esc) throw new Error('A escala dos motoristas não está ligada. Use o ' + menu_('Conferência do turno > Ligar a planilha da escala') + ' e cole o link da planilha da escala, ou crie uma aba "' + CONFERENCIA.escalaAba + '" nesta planilha.');
   if (!dias.some(function (d) { return esc.temDia[d]; })) throw new Error('A escala "' + esc.fonte + '" não tem as colunas de ' + dias.join(', ') + '. Atualize a escala.');
   var nomes = cfNomesLista_(ss);
@@ -2301,7 +2286,7 @@ function cfGerar_() {
   var resumo = todos.length + ' pendência(s)' + (partes.length ? ': ' + partes.join(' · ') : '') +
     (todos.length ? ' · ' + doAnterior + ' do turno ' + anterior.nome : '');
   cfEscreverAba_(ss, tz, agora, atual, anterior, resumo, todos);
-  try { cfLimparMarcas_(lc.sh); } catch (e) { cfLogErro_(e); }
+  try { cfLimparMarcas_(lc.sh); } catch (e) { logErro_(e); }
   cfLog_('Turno ' + anterior.rotulo + ' → ' + atual.rotulo + ' · ' + resumo);
   return { total: todos.length, resumo: resumo, motoristas: mot };
 }
@@ -2461,12 +2446,12 @@ function lancarMotoristasFaltando(escolhas) {
       var linhas = [];
       for (var i = 0; i < novas.length; i++) linhas.push(r1 + i);
       log_(ABA.CTRL, 'A' + r1 + ':F' + (r1 + novas.length - 1), '', criadas.join(' | '), 'Lançados pela Conferência do turno');
-      try { if (typeof trazerStatusDaPlaca_ === 'function') trazerStatusDaPlaca_(ss, ctrl, linhas); } catch (e2) { cfLogErro_(e2); }
+      try { if (typeof trazerStatusDaPlaca_ === 'function') trazerStatusDaPlaca_(ss, ctrl, linhas); } catch (e2) { logErro_(e2); }
     }
   } finally {
     lock.releaseLock();
   }
-  if (criadas.length) { try { sincronizar_(); } catch (e3) { cfLogErro_(e3); } }
+  if (criadas.length) { try { sincronizar_(); } catch (e3) { logErro_(e3); } }
   var msg = criadas.length ? criadas.length + ' linha(s) criada(s) no fim do Controle.' : 'Nenhuma linha criada.';
   if (pulados.length) msg += ' Não lançados: ' + pulados.join(', ') + '.';
   return msg;
@@ -2491,7 +2476,6 @@ var PAINEL = {
 };
 
 var PM_ABAS = { ctrl: CONFIG.abas.controle, ind: CONFIG.abas.individual, frota: PARADAS.abas.painel, hist: PARADAS.abas.historico };
-var PM_MESES = MESES;
 
 var PM_COR = {
   marinho: '#1F3864', marinhoClaro: '#E8EAF6', laranja: '#EF6C00', laranjaClaro: '#FFF3E0', verde: '#2E7D32', verdeClaro: '#E8F5E9',
@@ -2503,17 +2487,9 @@ function adicionarMenuPainel_(menu) {
   return menu.addSeparator().addItem('📅 Painel do mês', 'painelDoMes');
 }
 
-function pmNorm_(v) {
-  return String(v === null || v === undefined ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toUpperCase().replace(/\s+/g, ' ').trim();
-}
-function pmTxt_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
-function pmEhData_(d) { return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime()); }
-function pmPlaca_(v) { return pmNorm_(v).replace(/[\s-]/g, ''); }
-
 function pmData_(v) {
-  if (pmEhData_(v)) return v;
-  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(pmTxt_(v));
+  if (isDate_(v)) return v;
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(txt_(v));
   if (!m) return null;
   var a = Number(m[3]); if (a < 100) a += 2000;
   var d = new Date(a, Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0));
@@ -2522,7 +2498,7 @@ function pmData_(v) {
 
 function pmNum_(v) {
   if (typeof v === 'number') return isFinite(v) ? v : 0;
-  var s = pmTxt_(v).replace(/[^\d,.\-]/g, '');
+  var s = txt_(v).replace(/[^\d,.\-]/g, '');
   if (!s) return 0;
   if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
   var n = Number(s);
@@ -2530,7 +2506,7 @@ function pmNum_(v) {
 }
 
 function pmCol_(cab, re, padrao) {
-  for (var i = 0; i < cab.length; i++) if (re.test(pmNorm_(cab[i]))) return i;
+  for (var i = 0; i < cab.length; i++) if (re.test(normTxt_(cab[i]))) return i;
   return padrao === undefined ? -1 : padrao;
 }
 function pmVal_(r, i) { return i >= 0 && i < r.length ? r[i] : ''; }
@@ -2543,7 +2519,7 @@ function pmGrupo_(mapa, chave, rotulo, novo) {
 }
 
 function pmAgregar_(e) {
-  var semViagem = (e.semViagem || []).map(pmNorm_), custoHora = Number(e.custoHora) || 0;
+  var semViagem = (e.semViagem || []).map(normTxt_), custoHora = Number(e.custoHora) || 0;
   var mot = {}, placa = {}, horto = {}, dia = {}, tipo = {}, motivo = {};
   var t = { viagens: 0, lancamentos: 0, peso: 0, vol: 0, semSgf: 0, paradas: 0, horas: 0, custo: 0, abertas: 0, motoristas: 0, placas: 0, pagarSim: 0 };
   var novoMot = function () { return { dias: {}, viagens: 0, v1: 0, v2: 0, peso: 0, vol: 0, pagar: 0 }; };
@@ -2558,19 +2534,19 @@ function pmAgregar_(e) {
     tab.linhas.forEach(function (r) {
       var d = pmData_(pmVal_(r, iD));
       if (!d || e.chaveMes(d) !== e.chave) return;
-      var nome = pmTxt_(pmVal_(r, iM)), pl = pmPlaca_(pmVal_(r, iP));
+      var nome = txt_(pmVal_(r, iM)), pl = placaLimpa_(pmVal_(r, iP));
       if (!nome && !pl) return;
-      var org = pmTxt_(pmVal_(r, iO)), kd = e.chaveDia(d), peso = pmNum_(pmVal_(r, iPeso)), vol = pmNum_(pmVal_(r, iVol));
+      var org = txt_(pmVal_(r, iO)), kd = e.chaveDia(d), peso = pmNum_(pmVal_(r, iPeso)), vol = pmNum_(pmVal_(r, iVol));
       t.lancamentos++;
-      var m = nome ? pmGrupo_(mot, pmNorm_(nome), nome, novoMot) : null;
+      var m = nome ? pmGrupo_(mot, normTxt_(nome), nome, novoMot) : null;
       if (m) m.dias[kd] = true;
-      if (semViagem.indexOf(pmNorm_(org)) >= 0) return;
-      var vg = pmNorm_(pmVal_(r, iV));
+      if (semViagem.indexOf(normTxt_(org)) >= 0) return;
+      var vg = normTxt_(pmVal_(r, iV));
       t.viagens++; t.peso += peso; t.vol += vol;
       if (!(peso > 0)) t.semSgf++;
       if (m) { m.viagens++; m.peso += peso; m.vol += vol; if (/^1/.test(vg)) m.v1++; else if (/^2/.test(vg)) m.v2++; }
-      if (pl) { var p = pmGrupo_(placa, pl, pl, novaPlaca); p.viagens++; p.peso += peso; p.vol += vol; if (nome) p.mots[pmNorm_(nome)] = true; }
-      var h = pmGrupo_(horto, pmNorm_(org) || '(SEM ORIGEM)', org || '(sem origem)', novoHorto); h.viagens++; h.peso += peso; h.vol += vol;
+      if (pl) { var p = pmGrupo_(placa, pl, pl, novaPlaca); p.viagens++; p.peso += peso; p.vol += vol; if (nome) p.mots[normTxt_(nome)] = true; }
+      var h = pmGrupo_(horto, normTxt_(org) || '(SEM ORIGEM)', org || '(sem origem)', novoHorto); h.viagens++; h.peso += peso; h.vol += vol;
       var dd = pmGrupo_(dia, kd, d, novoDia); dd.viagens++; dd.peso += peso; dd.vol += vol;
     });
   });
@@ -2579,19 +2555,19 @@ function pmAgregar_(e) {
     var c = tab.cab, iD = pmCol_(c, /^DATA\b/, 0), iM = pmCol_(c, /^MOTORISTA/), iPg = pmCol_(c, /^PAGAR/);
     if (iM < 0 || iPg < 0) return;
     tab.linhas.forEach(function (r) {
-      var d = pmData_(pmVal_(r, iD)), nome = pmTxt_(pmVal_(r, iM));
+      var d = pmData_(pmVal_(r, iD)), nome = txt_(pmVal_(r, iM));
       if (!d || !nome || e.chaveMes(d) !== e.chave) return;
-      var pg = pmNorm_(pmVal_(r, iPg));
+      var pg = normTxt_(pmVal_(r, iPg));
       if (pg !== 'SIM' && pg !== 'S') return;
-      pmGrupo_(mot, pmNorm_(nome), nome, novoMot).pagar++;
+      pmGrupo_(mot, normTxt_(nome), nome, novoMot).pagar++;
       t.pagarSim++;
     });
   });
 
   var somarParada = function (pl, tp, mtv, horas, custo, quando) {
     t.paradas++; t.horas += horas; t.custo += custo;
-    var a = pmGrupo_(tipo, pmNorm_(tp) || '(SEM TIPO)', tp || '(sem tipo)', novaParada); a.paradas++; a.horas += horas; a.custo += custo;
-    var b = pmGrupo_(motivo, pmNorm_(mtv) || '(SEM MOTIVO)', mtv || '(sem motivo)', novaParada); b.paradas++; b.horas += horas; b.custo += custo;
+    var a = pmGrupo_(tipo, normTxt_(tp) || '(SEM TIPO)', tp || '(sem tipo)', novaParada); a.paradas++; a.horas += horas; a.custo += custo;
+    var b = pmGrupo_(motivo, normTxt_(mtv) || '(SEM MOTIVO)', mtv || '(sem motivo)', novaParada); b.paradas++; b.horas += horas; b.custo += custo;
     if (pl) { var p = pmGrupo_(placa, pl, pl, novaPlaca); p.paradas++; p.horas += horas; p.custo += custo; }
     if (quando) pmGrupo_(dia, e.chaveDia(quando), quando, novoDia).horas += horas;
   };
@@ -2607,7 +2583,7 @@ function pmAgregar_(e) {
       if (typeof te === 'number' && te > 0) horas = te * 24;
       else if (ini && fim > ini) horas = (fim - ini) / 36e5;
       var cu = pmVal_(r, iC), custo = typeof cu === 'number' && cu > 0 ? cu : horas * custoHora;
-      somarParada(pmPlaca_(pmVal_(r, iP)), pmTxt_(pmVal_(r, iT)), pmTxt_(pmVal_(r, iMo)), horas, custo, fim);
+      somarParada(placaLimpa_(pmVal_(r, iP)), txt_(pmVal_(r, iT)), txt_(pmVal_(r, iMo)), horas, custo, fim);
     });
   });
 
@@ -2615,13 +2591,13 @@ function pmAgregar_(e) {
     var c = e.frota.cab, iP = pmCol_(c, /^PLACA/), iS = pmCol_(c, /^STATUS/), iI = pmCol_(c, /^INICIO/), iF = pmCol_(c, /^FIM/),
       iMo = pmCol_(c, /^MOTIVO/), iA = pmCol_(c, /ABERTA/);
     e.frota.linhas.forEach(function (r) {
-      var pl = pmPlaca_(pmVal_(r, iP)), ini = pmData_(pmVal_(r, iI));
+      var pl = placaLimpa_(pmVal_(r, iP)), ini = pmData_(pmVal_(r, iI));
       if (!pl || !ini) return;
-      var aberta = iA >= 0 ? pmTxt_(pmVal_(r, iA)) !== '' : !pmData_(pmVal_(r, iF));
+      var aberta = iA >= 0 ? txt_(pmVal_(r, iA)) !== '' : !pmData_(pmVal_(r, iF));
       if (!aberta) return;
       var de = ini < e.inicioMes ? e.inicioMes : ini, horas = Math.max(0, (e.agora - de) / 36e5);
       t.abertas++;
-      somarParada(pl, pmTxt_(pmVal_(r, iS)) || pmTxt_(pmVal_(r, iA)), pmTxt_(pmVal_(r, iMo)) || '(parada em aberto)', horas, horas * custoHora, e.agora);
+      somarParada(pl, txt_(pmVal_(r, iS)) || txt_(pmVal_(r, iA)), txt_(pmVal_(r, iMo)) || '(parada em aberto)', horas, horas * custoHora, e.agora);
     });
   }
 
@@ -2678,14 +2654,14 @@ function pmLerAba_(ss, nome, linhaCab) {
   var v = sh.getRange(1, 1, sh.getLastRow(), Math.max(sh.getLastColumn(), 1)).getValues(), lc = linhaCab || 1;
   if (linhaCab === 0) {
     lc = 1;
-    for (var i = 0; i < Math.min(v.length, 25); i++) if (v[i].some(function (x) { return pmNorm_(x) === 'PLACA'; })) { lc = i + 1; break; }
+    for (var i = 0; i < Math.min(v.length, 25); i++) if (v[i].some(function (x) { return normTxt_(x) === 'PLACA'; })) { lc = i + 1; break; }
   }
   return { cab: v[lc - 1] || [], linhas: v.slice(lc) };
 }
 
 function pmRotuloArq_(chave) {
   var p = chave.split('-');
-  return PM_MESES[Number(p[1]) - 1].substring(0, 3) + '-' + p[0];
+  return MESES[Number(p[1]) - 1].substring(0, 3) + '-' + p[0];
 }
 
 function pmMesesDisponiveis_(ss, chaveMes) {
@@ -2697,13 +2673,13 @@ function pmMesesDisponiveis_(ss, chaveMes) {
   ss.getSheets().forEach(function (sh) {
     var m = /^Arq\. ([A-ZÇ]{3})-(\d{4}) Controle$/.exec(sh.getName());
     if (!m) return;
-    for (var i = 0; i < 12; i++) if (PM_MESES[i].substring(0, 3) === m[1]) meses[m[2] + '-' + (i < 9 ? '0' : '') + (i + 1)] = true;
+    for (var i = 0; i < 12; i++) if (MESES[i].substring(0, 3) === m[1]) meses[m[2] + '-' + (i < 9 ? '0' : '') + (i + 1)] = true;
   });
   return Object.keys(meses).sort();
 }
 
 function pmMesDigitado_(txt, atual) {
-  var s = pmNorm_(txt);
+  var s = normTxt_(txt);
   if (!s) return atual;
   var m = /^(\d{1,2})\s*[\/\-.]\s*(\d{2}|\d{4})$/.exec(s);
   if (m) {
@@ -2712,7 +2688,7 @@ function pmMesDigitado_(txt, atual) {
     return null;
   }
   for (var i = 0; i < 12; i++) {
-    var nome = pmNorm_(PM_MESES[i]), r = new RegExp('^(' + nome + '|' + nome.substring(0, 3) + ')\\b\\s*[\\/\\-]?\\s*(\\d{4})?$').exec(s);
+    var nome = normTxt_(MESES[i]), r = new RegExp('^(' + nome + '|' + nome.substring(0, 3) + ')\\b\\s*[\\/\\-]?\\s*(\\d{4})?$').exec(s);
     if (r) return (r[2] || atual.split('-')[0]) + '-' + (i < 9 ? '0' : '') + (i + 1);
   }
   return null;
@@ -2740,13 +2716,9 @@ function painelDoMes() {
       ss.toast(t.viagens + ' viagem(ns), ' + pmRedondo_(t.peso, 1) + ' t, ' + t.paradas + ' parada(s).', 'Painel de ' + pmFormatarMes_(chave), 8);
     }
   } catch (err) {
-    pmLogErro_(err);
+    logErro_(err);
     ui.alert('Não foi possível montar o painel', String(err && err.message ? err.message : err), ui.ButtonSet.OK);
   }
-}
-
-function pmLogErro_(err) {
-  try { logErro_(err); } catch (e) { }
 }
 
 function pmGerar_(ss, chave, agora) {
@@ -2786,12 +2758,7 @@ function pmGarantirLinhas_(sh, n) {
 }
 
 function pmCartao_(sh, linha, col, titulo, valor, formato, cor, corClara) {
-  sh.getRange(linha, col, 1, 2).merge().setValue(titulo).setBackground(cor).setFontColor('#FFFFFF').setFontWeight('bold')
-    .setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  var v = sh.getRange(linha + 1, col, 1, 2).merge().setValue(valor).setBackground(corClara).setFontColor(cor).setFontWeight('bold')
-    .setFontSize(20).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  if (formato) v.setNumberFormat(formato);
-  sh.getRange(linha, col, 2, 2).setBorder(true, true, true, true, null, null, '#FFFFFF', SpreadsheetApp.BorderStyle.SOLID_THICK);
+  desenharCartao_(sh, linha, col, 2, titulo, cor, corClara, { tamanho: 20, meio: true, formato: formato }).setValue(valor);
 }
 
 function pmSecao_(sh, linha, titulo, cab, linhas, formatos, total, cor, vazio) {
@@ -2849,7 +2816,7 @@ function pmEscrever_(ss, chave, agora, tz, d, custoHora) {
   sh.setRowHeights(1, sh.getMaxRows(), 21);
   sh.getRange(1, 1, sh.getMaxRows(), 20).setFontFamily('Arial').setVerticalAlignment('middle');
 
-  sh.getRange(1, 1, 1, nc).merge().setValue('📅   PAINEL DO MÊS  ·  ' + PM_MESES[Number(p[1]) - 1] + ' / ' + p[0])
+  sh.getRange(1, 1, 1, nc).merge().setValue('📅   PAINEL DO MÊS  ·  ' + MESES[Number(p[1]) - 1] + ' / ' + p[0])
     .setBackground(C.marinho).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(16).setHorizontalAlignment('center');
   sh.setRowHeight(1, 42);
   sh.getRange(2, 1, 1, nc).merge().setValue('Gerado em ' + Utilities.formatDate(agora, tz, 'dd/MM/yyyy HH:mm') +
