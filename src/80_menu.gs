@@ -13,6 +13,7 @@ function onOpen() {
   adicionarMenuParadas_(m);
   if (CONFIG.modulos.conferencia) adicionarMenuConferencia_(m);
   if (CONFIG.modulos.painel) adicionarMenuPainel_(m);
+  if (CONFIG.modulos.carretas) adicionarMenuCarretas_(m);
   m.addSeparator()
     .addItem('Recriar listas suspensas', 'recriarListasSuspensas')
     .addItem('Configurar (fazer uma vez)', 'configurar')

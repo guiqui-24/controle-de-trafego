@@ -8,6 +8,7 @@ function onEdit(e) {
 
     if (nome === PARADAS.abas.painel) { paradasAoEditar_(e); return; }
     if (nome === PARADAS.abas.historico) { historicoAoEditar_(e); return; }
+    if (CONFIG.modulos.carretas && nome === CARRETAS.aba) { carretasAoEditar_(e); return; }
 
     if (nome === ABA.CTRL) {
       registrarEdicao_(e, nome);

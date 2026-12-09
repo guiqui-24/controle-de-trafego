@@ -19,6 +19,7 @@ Tudo o que muda de uma empresa para outra fica no objeto `CONFIG`, no início do
 | `modulos.resumo` | `true` | `false` faz o fechamento do mês não mexer no Resumo diário. |
 | `modulos.conferencia` | `true` | `false` esconde o menu *Conferência do turno*. As opções do módulo ficam no objeto `CONFERENCIA` ([docs/conferencia-turno.md](conferencia-turno.md)). |
 | `modulos.painel` | `true` | `false` esconde o menu *Painel do mês*. As opções do módulo ficam no objeto `PAINEL` ([docs/painel-do-mes.md](painel-do-mes.md)). |
+| `modulos.carretas` | `true` | `false` esconde o menu *Carretas atreladas* e a importação do SGF deixa de atualizar a aba. As opções do módulo ficam no objeto `CARRETAS` ([docs/carretas-atreladas.md](carretas-atreladas.md)). |
 | `limiteRestaurarNoLugar` | `20` | Se mais linhas que isso forem apagadas de uma vez da Prod. Individual, elas voltam no fim da aba (mais rápido). Abaixo disso, voltam no lugar da data. |
 | `opcoes` | ver código | Itens das listas suspensas fixas: viagem, pagar, tipo de conjunto, situação do cavalo e disponibilidade. |
 

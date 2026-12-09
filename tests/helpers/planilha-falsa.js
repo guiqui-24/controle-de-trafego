@@ -69,6 +69,8 @@ class Faixa {
   getDisplayValues() { return this.getValues().map((r) => r.map(exibir)); }
   setRichTextValues(v) { return this.setValues(v.map((r) => r.map((x) => x.texto))); }
   setBackgrounds() { return this; }
+  setFontColors() { return this; }
+  insertCheckboxes() { return this.setValue(false); }
   setFontStyle() { return this; }
   activate() { this.aba.planilha.ativa = this.aba; return this; }
   setFontWeight() { return this; }
@@ -145,6 +147,7 @@ class Aba {
   insertRowsAfter(_pos, n) { this.maxRows += n; return this; }
   insertRowAfter(pos) { this.d.splice(pos, 0, []); this.maxRows++; return this; }
   insertColumnsAfter() { return this; }
+  deleteColumns() { return this; }
   insertColumnBefore(c) { this.d.forEach((r) => { if (r && r.length >= c - 1) r.splice(c - 1, 0, ''); }); return this; }
   deleteColumn(c) { this.d.forEach((r) => { if (r) r.splice(c - 1, 1); }); return this; }
   appendRow(r) { this.d.push(r.slice()); this.maxRows = Math.max(this.maxRows, this.d.length); return this; }

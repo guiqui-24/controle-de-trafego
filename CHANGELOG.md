@@ -4,6 +4,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [2.3.0] - 2026-12-09
+
+### Incluído
+- Módulo **Carretas atreladas** (menu > Carretas atreladas):
+  - a importação do SGF passa a montar a aba *Carretas Atreladas*: as carretas de cada cavalo (colunas *Abrev Imp1* e *Abrev Imp2* do cubo) na última viagem, com tipo, data da última viagem, horto, Guia CEM e situação;
+  - troca de carreta vai para a aba *Histórico de Carretas* (antes, depois, data e guia). Carreta que aparece em outro cavalo sai do anterior numa linha só;
+  - arquivo do SGF mais antigo que a última viagem registrada não desfaz nada;
+  - quadro *Troca manual de carreta* no topo da aba: escolher o cavalo traz as carretas atuais, o motivo é obrigatório e a caixa *Enviar* registra a troca. Uma viagem do SGF mais nova que a troca manual volta a valer;
+  - os caminhões da Frota Parada sem viagem no arquivo também aparecem, e quem está há dias sem viagem fica destacado;
+  - configuração no objeto `CARRETAS` e `modulos.carretas` no `CONFIG`.
+
 ## [2.2.1] - 2026-12-09
 
 ### Alterado
