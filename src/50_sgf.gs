@@ -104,6 +104,9 @@ function executarImportacaoSgf_() {
     colT.setValues(vt);
   }
   res.ok = true; res.lidas = cubo.lidas; res.faltandoColunas = cubo.faltandoColunas;
+  if (CONFIG.modulos.carretas) {
+    try { res.carretas = carretasDoCubo_(ss, dados); } catch (errCarretas) { logErro_(errCarretas); res.carretas = { ok: false, erro: errCarretas.message }; }
+  }
   aba.clearContents();
   log_(ABA.SGF, '', '', cubo.lidas + ' guias no arquivo',
     'Importação SGF: ' + res.preenchidas + ' viagens preenchidas; ' + res.naoAchadas.length + ' guias do Controle fora do arquivo; ' +
@@ -138,6 +141,7 @@ function importarSgf() {
   if (r.naoAchadas.length) t += '\n⚠ Guias do Controle que não estavam no arquivo:\n' + lista(r.naoAchadas, function (p) { return 'Linha ' + p.linha + ': ' + p.guia; }) + '\n';
   if (r.foraDoControle.length) t += '\n• ' + r.foraDoControle.length + ' guias do arquivo ainda sem lançamento (ex.: ' + r.foraDoControle.slice(0, 5).join(', ') + ').\n';
   if (r.faltandoColunas && r.faltandoColunas.length) t += '\nColunas não encontradas no arquivo: ' + r.faltandoColunas.join(', ') + '.\n';
+  if (r.carretas) t += r.carretas.ok ? '\n🚛 Carretas atreladas: ' + r.carretas.resumo + '.\n' : '\n⚠ Carretas atreladas não atualizadas: ' + r.carretas.erro + '\n';
   t += '\nA aba "' + ABA.SGF + '" foi limpa para a próxima importação.';
   ui.alert('Importação do SGF concluída', t, ui.ButtonSet.OK);
 }

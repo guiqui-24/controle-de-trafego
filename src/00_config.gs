@@ -38,7 +38,8 @@ var CONFIG = {
     sgf: true,
     resumo: true,
     conferencia: true,
-    painel: true
+    painel: true,
+    carretas: true
   },
 
   limiteRestaurarNoLugar: 20,

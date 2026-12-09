@@ -23,6 +23,7 @@ Ela foi feita para uso no dia a dia de um setor de tráfego. Por isso aguenta v�
 | **Frota parada** | Painel com o status de cada caminhão, tempo parado, histórico de paradas e custo estimado. O status pode ser escolhido no próprio Controle (colunas L e M) e as duas abas ficam sincronizadas. Veja **[docs/frota-parada.md](docs/frota-parada.md)**. |
 | **Conferência do turno** | Na troca de turno, um clique mostra os motoristas escalados que faltam lançar, os lançamentos repetidos e os CTe que faltam, com o turno que devia lançar. Os motoristas que faltam podem ser lançados por uma janela. Veja **[docs/conferencia-turno.md](docs/conferencia-turno.md)**. |
 | **Painel do mês** | Um clique monta o resultado do mês: viagens, toneladas e m³ por motorista, placa e horto, horas paradas e custo por tipo e motivo, com gráficos. Funciona também para meses fechados. Veja **[docs/painel-do-mes.md](docs/painel-do-mes.md)**. |
+| **Carretas atreladas** | A cada importação do SGF, a aba *Carretas Atreladas* mostra as carretas de cada cavalo na última viagem. Trocas vão para o *Histórico de Carretas*, e uma troca feita no pátio pode ser lançada à mão, com motivo. Veja **[docs/carretas-atreladas.md](docs/carretas-atreladas.md)**. |
 | **Fechamento do mês** | Um item do menu arquiva o Controle, a Prod. Individual, o Resumo diário e as paradas do mês em abas `Arq. MMM-AAAA …` (ocultas) e deixa o mês seguinte pronto. O total de paradas, horas e custo de cada mês fica na aba *Paradas por mês*. Lançamentos atrasados de um mês já fechado vão para o arquivo certo. |
 | **Importação do SGF** | Cole o relatório do cubo de transporte (Guias de CEM) e a planilha preenche, pela Guia CEM, o início e o fim da descarga, o peso líquido, o volume e a densidade. Também avisa sobre placas e talhões diferentes do SGF. |
 | **Proteção leve** | As colunas automáticas avisam antes de serem editadas, sem travar ninguém. Toda ação fica registrada na aba *Log*. |
@@ -51,7 +52,7 @@ var CONFIG = {
   exigirOrigem: true,
   placasEquivalentes: {},              // { 'RESERVA1A23': 'TITULAR1B45' }
   resumo: { metaCargas: 70, baseVolume: 2500 },
-  modulos: { sgf: true, resumo: true, conferencia: true, painel: true },
+  modulos: { sgf: true, resumo: true, conferencia: true, painel: true, carretas: true },
   // ...nomes das abas, opções das listas, formato de placa
 };
 ```
@@ -76,6 +77,8 @@ Veja todas as opções em **[docs/personalizacao.md](docs/personalizacao.md)**.
 | **Escala** | Você (ou outra planilha ligada) | Escala dos motoristas, lida pela Conferência do turno. |
 | **Conferência do Turno** | Script | Pendências da troca de turno, refeitas a cada conferência. |
 | **Painel do Mês** | Script | Resultado do mês por motorista, placa, horto e motivo de parada, refeito a cada clique. |
+| **Carretas Atreladas** | Script · você (quadro de troca manual) | Carretas de cada cavalo, atualizadas pelo SGF. |
+| **Histórico de Carretas** | Script | Cada troca de carreta, do SGF ou à mão, com o motivo. |
 | **Log** | Script | Registro de tudo que o script fez. |
 | **Importação SGF** | Você cola, o script lê e limpa | Área de colagem do relatório do SGF. |
 
@@ -99,6 +102,7 @@ src/40_virada.gs         fechamento do mês
 src/45_paradas.gs        frota parada, histórico e preenchimento pelo Cadastro
 src/47_conferencia.gs    conferência do turno e escala dos motoristas
 src/48_painel.gs         painel do mês
+src/49_carretas.gs       carretas atreladas a cada cavalo (SGF e troca manual)
 src/50_sgf.gs            leitura do cubo do SGF e cruzamento por Guia CEM
 src/60_listas.gs         listas suspensas
 src/70_cadastros.gs      cadastro de motorista, placa e origem
@@ -135,6 +139,7 @@ A planilha guarda nomes de motoristas, jornadas e decisões de pagamento, que s�
 - keeps the manager's pay decisions safe, even when rows are deleted;
 - archives each month with one menu click;
 - at shift change, lists scheduled drivers with no trip logged, duplicate entries and missing waybills (one click, on demand);
-- imports unloading times, net weight, volume and density from the mill's SGF report, matched by *Guia CEM*.
+- imports unloading times, net weight, volume and density from the mill's SGF report, matched by *Guia CEM*;
+- keeps track of which trailers are hooked to each tractor, from the same SGF report or entered by hand with a reason.
 
 The interface and code are in Brazilian Portuguese. To get started, upload `modelo/Controle_de_Trafego_MODELO.xlsx` to Google Drive, paste `dist/Code.gs` into *Extensions → Apps Script*, reload, and run *Tráfego → Configurar*. Customize everything in the `CONFIG` object. Run `npm test` for the test suite. MIT licensed.
